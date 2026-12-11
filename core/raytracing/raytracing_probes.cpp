@@ -109,14 +109,17 @@ void RaytracingProbes::Prepare(RenderData& renderData)
 	UpdateTextureResources(m_ProbeTempLightAtlas, TextureType::TEXTURE_2D, tempAtlasWidth, tempAtlasHeight, 1, TextureInternalFormat::RGBA16F, "ProbeTempLightAtlas");
 	UpdateTextureResources(m_ProbeTempDepthAtlas, TextureType::TEXTURE_2D, tempAtlasWidth, tempAtlasHeight, 1, TextureInternalFormat::R16F, "ProbeTempDepthAtlas");
 
-	CollectUpdateProbeIndices(probesCount);
-
+	Vector3I prevGridOffsets[k_CascadesCount];
 	const Vector3 cameraPos = renderData.ViewMatrix.Invert().GetPosition();
 	for (uint32_t i = 0; i < k_CascadesCount; ++i)
 	{
+		prevGridOffsets[i] = m_ProbesGridOffset[i];
+
 		const Vector3 cameraGridPos = cameraPos / m_ProbeSpacing[i];
 		m_ProbesGridOffset[i] = Vector3I(static_cast<int>(std::floor(cameraGridPos.x)), static_cast<int>(std::floor(cameraGridPos.y)), static_cast<int>(std::floor(cameraGridPos.z)));
 	}
+
+	CollectUpdateProbeIndices(prevGridOffsets);
 }
 
 void RaytracingProbes::Execute(const RenderData& renderData)
@@ -336,20 +339,85 @@ uint32_t RaytracingProbes::GetProbesPerCascade() const
 	return m_ProbesGridSize.x * m_ProbesGridSize.y * m_ProbesGridSize.z;
 }
 
-void RaytracingProbes::CollectUpdateProbeIndices(uint32_t probesCount)
+void RaytracingProbes::CollectUpdateProbeIndices(const Vector3I* prevGridOffsets)
 {
 	m_UpdateProbeIndices.clear();
+
+	const uint32_t probesPerCascade = GetProbesPerCascade();
+	const uint32_t probesCount = probesPerCascade * k_CascadesCount;
 	if (probesCount == 0)
 		return;
-	
+
 	const uint32_t updateCount = std::min(m_ProbesPerUpdate, probesCount);
+	m_UpdateProbeIndices.reserve(updateCount);
+	m_IsProbeQueuedForUpdate.assign(probesCount, false);
+
+	// Probes that wrapped to the other side of a moved cascade go first, the ones that don't fit into the budget are skipped
+	for (uint32_t i = 0; i < k_CascadesCount && m_UpdateProbeIndices.size() < updateCount; ++i)
+		CollectMovedProbeIndices(i, prevGridOffsets[i], updateCount);
+
+	// Spend the rest of the budget on round-robin updates
 	m_NextUpdateProbeIndex %= probesCount;
 
-	m_UpdateProbeIndices.reserve(updateCount);
-	for (uint32_t i = 0; i < updateCount; ++i)
-		m_UpdateProbeIndices.push_back((m_NextUpdateProbeIndex + i) % probesCount);
+	uint32_t visitedCount = 0;
+	while (m_UpdateProbeIndices.size() < updateCount && visitedCount < probesCount)
+	{
+		const uint32_t probeIndex = (m_NextUpdateProbeIndex + visitedCount) % probesCount;
+		++visitedCount;
 
-	m_NextUpdateProbeIndex = (m_NextUpdateProbeIndex + updateCount) % probesCount;
+		if (!m_IsProbeQueuedForUpdate[probeIndex])
+			m_UpdateProbeIndices.push_back(probeIndex);
+	}
+
+	m_NextUpdateProbeIndex = (m_NextUpdateProbeIndex + visitedCount) % probesCount;
+}
+
+void RaytracingProbes::CollectMovedProbeIndices(uint32_t cascade, const Vector3I& prevGridOffset, uint32_t updateCount)
+{
+	const Vector3I& gridOffset = m_ProbesGridOffset[cascade];
+	const Vector3I delta(gridOffset.x - prevGridOffset.x, gridOffset.y - prevGridOffset.y, gridOffset.z - prevGridOffset.z);
+	if (delta.x == 0 && delta.y == 0 && delta.z == 0)
+		return;
+
+	// After moving by delta, local indices on the leading side of the grid hold probes that weren't in the cascade before
+	const auto isNewLocalIndex = [](int localIndex, int delta, int size)
+	{
+		return delta > 0 ? localIndex >= size - delta : localIndex < -delta;
+	};
+
+	const auto positiveMod = [](int a, int n)
+	{
+		return ((a % n) + n) % n;
+	};
+
+	const Vector3I& size = m_ProbesGridSize;
+	const uint32_t cascadeIndexOffset = GetProbesPerCascade() * cascade;
+
+	for (int z = 0; z < size.z; ++z)
+	{
+		const bool newZ = isNewLocalIndex(z, delta.z, size.z);
+		for (int y = 0; y < size.y; ++y)
+		{
+			const bool newY = isNewLocalIndex(y, delta.y, size.y);
+			for (int x = 0; x < size.x; ++x)
+			{
+				if (!newZ && !newY && !isNewLocalIndex(x, delta.x, size.x))
+					continue;
+
+				// Same as LocalToStorageGridIndex and FlattenProbeGridIndex in probes_common.h
+				const int storageX = positiveMod(x + gridOffset.x, size.x);
+				const int storageY = positiveMod(y + gridOffset.y, size.y);
+				const int storageZ = positiveMod(z + gridOffset.z, size.z);
+				const uint32_t probeIndex = cascadeIndexOffset + storageX + storageY * size.x + storageZ * size.x * size.y;
+
+				m_IsProbeQueuedForUpdate[probeIndex] = true;
+				m_UpdateProbeIndices.push_back(probeIndex);
+
+				if (m_UpdateProbeIndices.size() >= updateCount)
+					return;
+			}
+		}
+	}
 }
 
 void RaytracingProbes::UploadUpdateProbeIndices()

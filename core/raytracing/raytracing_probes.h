@@ -71,6 +71,7 @@ private:
     uint32_t m_ProbeLightPadding;
     
     std::vector<uint32_t> m_UpdateProbeIndices;
+    std::vector<bool> m_IsProbeQueuedForUpdate;
 
     std::shared_ptr<Shader> m_ProbeTraceShader;
     std::shared_ptr<Shader> m_ProbeIntegrateShader;
@@ -96,7 +97,8 @@ private:
     void LoadShaders(bool reload);
 	void UpdateProbesData() const;
 	uint32_t GetProbesPerCascade() const;
-	void CollectUpdateProbeIndices(uint32_t probesCount);
+	void CollectUpdateProbeIndices(const Vector3I* prevGridOffsets);
+	void CollectMovedProbeIndices(uint32_t cascade, const Vector3I& prevGridOffset, uint32_t updateCount);
 	void UploadUpdateProbeIndices();
 	void UpdateTextureResources(TextureResources& textureResources, TextureType type, uint32_t width, uint32_t height, uint32_t depth, TextureInternalFormat format, const std::string& name) const;
     void ClearTextureResources();

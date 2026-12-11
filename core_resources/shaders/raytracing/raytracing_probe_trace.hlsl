@@ -17,24 +17,24 @@ void computeMain(uint3 dtid : SV_DispatchThreadID)
     uint tempProbeIndex = dtid.x / ProbesData.ProbeLightSize.x;
     uint globalProbeIndex = UpdateProbeIndices[tempProbeIndex];
 
-    uint3 probeGridIndex = ProbeIndexToGridIndex(globalProbeIndex);
+    uint cascade = GetProbeCascadeIndex(globalProbeIndex);
 
     float2 uv = (float2(localPixelCoord) + 0.5) / ProbesData.ProbeLightSize;
     float3 direction = UVtoOctahedral(uv);
-    float3 probeWorldPos = GetProbeWorldPosition(probeGridIndex);
+    float3 probeWorldPos = GetProbeWorldPosition(globalProbeIndex);
 
     RayDesc ray;
     ray.Origin = probeWorldPos;
     ray.Direction = direction;
     ray.TMin = 0.01;
-    ray.TMax = ProbesData.ProbeSpacing * 10;
+    ray.TMax = GetProbeSpacing(cascade) * 10;
 
     RayQuery<RAY_FLAG_FORCE_OPAQUE> query;
 
     query.TraceRayInline(RTScene, RAY_FLAG_NONE, 0xFF, ray);
     while (query.Proceed()){}
 
-    float maxDistance = GetProbeMaxRayDistance();
+    float maxDistance = GetProbeMaxRayDistance(cascade);
 
     float3 light;
     float distance;
@@ -60,7 +60,7 @@ void computeMain(uint3 dtid : SV_DispatchThreadID)
         distance = maxDistance;
     }
 
-    uint2 pixelCoord = GetAtlasPixelCoord(tempProbeIndex, false) + localPixelCoord;
+    uint2 pixelCoord = GetTempAtlasPixelCoord(tempProbeIndex) + localPixelCoord;
     OutProbeTempLightAtlas[pixelCoord] = light;
     OutProbeTempDepthAtlas[pixelCoord] = distance;
 }

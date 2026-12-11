@@ -29,34 +29,42 @@ public:
 	void BindResources() const;
 
 private:
+    static constexpr uint32_t k_CascadesCount = 2;
+
+    struct ProbeCascadeData
+    {
+        Vector3 GridCenter;
+        float Spacing;
+
+        Vector3I GridOffset;
+        uint32_t ProbeIndexOffset;
+    };
+
     struct ProbesData
     {
         Vector3I GridSize;
-        float Spacing;
+        uint32_t ProbesPerCascade;
 
         uint32_t ProbesPerRow;
         uint32_t ProbeCount;
-        uint32_t Padding2;
+        uint32_t CascadesCount;
         uint32_t ProbeLightSize;
 
         uint32_t ProbesUpdatePerFrame;
         uint32_t ProbeLightPaddedSize;
 		Vector2 InvProbeAtlasSize;
 
-        Vector3 GridCenter;
-        float Padding0;
-
-        Vector3I GridOffset;
-        float Padding1;
+        ProbeCascadeData Cascades[k_CascadesCount];
 	};
 
     bool m_RaytracingProbesEnabled;
     bool m_DebugDrawProbes;
+    bool m_DebugDrawCascadeProbes[k_CascadesCount];
     bool m_DebugDrawProbeGI;
 
-	float m_ProbeSpacing;
+	float m_ProbeSpacing[k_CascadesCount];
 	Vector3I m_ProbesGridSize;
-    Vector3I m_ProbesGridOffset;
+    Vector3I m_ProbesGridOffset[k_CascadesCount];
     uint32_t m_ProbesPerUpdate;
     uint32_t m_NextUpdateProbeIndex;
     uint32_t m_ProbeLightSize;
@@ -87,9 +95,10 @@ private:
 
     void LoadShaders(bool reload);
 	void UpdateProbesData() const;
+	uint32_t GetProbesPerCascade() const;
 	void CollectUpdateProbeIndices(uint32_t probesCount);
 	void UploadUpdateProbeIndices();
-	void UpdateTextureResources(TextureResources& textureResources, uint32_t width, uint32_t height, TextureInternalFormat format, const std::string& name) const;
+	void UpdateTextureResources(TextureResources& textureResources, TextureType type, uint32_t width, uint32_t height, uint32_t depth, TextureInternalFormat format, const std::string& name) const;
     void ClearTextureResources();
 };
 

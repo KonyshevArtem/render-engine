@@ -4,8 +4,8 @@
 Texture2D<float3> ProbeTempLightAtlas : register(t0);
 Texture2D<float> ProbeTempDepthAtlas : register(t1);
 
-RWTexture2D<float4> OutProbeLightAtlas : register(u0);
-RWTexture2D<float2> OutProbeDepthAtlas : register(u1);
+RWTexture2DArray<float4> OutProbeLightAtlas : register(u0);
+RWTexture2DArray<float2> OutProbeDepthAtlas : register(u1);
 
 StructuredBuffer<uint> UpdateProbeIndices : register(t0, space1);
 
@@ -28,7 +28,7 @@ void computeMain(uint3 dtid : SV_DispatchThreadID)
     uint backfaceCount = 0;
 
     float3 targetDirection = UVtoOctahedral((float2(localPixelCoord) + 0.5) / ProbesData.ProbeLightSize);
-    uint2 baseTempPixelCoord = GetAtlasPixelCoord(tempProbeIndex, false);
+    uint2 baseTempPixelCoord = GetTempAtlasPixelCoord(tempProbeIndex);
     for (uint x = 0; x < ProbesData.ProbeLightSize; ++x)
     {
         for (uint y = 0; y < ProbesData.ProbeLightSize; ++y)
@@ -64,7 +64,7 @@ void computeMain(uint3 dtid : SV_DispatchThreadID)
     
     float backfaceRatio = float(backfaceCount) / float(ProbesData.ProbeLightSize * ProbesData.ProbeLightSize);
 
-    uint2 pixelCoord = GetAtlasPixelCoord(globalProbeIndex) + localPixelCoord;
+    uint3 pixelCoord = GetAtlasPixelCoord(globalProbeIndex) + uint3(localPixelCoord, 0);
     OutProbeLightAtlas[pixelCoord] = float4(light, backfaceRatio);
     OutProbeDepthAtlas[pixelCoord] = distances;
 }

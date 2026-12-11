@@ -4,8 +4,8 @@
 #include "../common/global_defines.h"
 #include "probes_common.h"
 
-Texture2D<float4> ProbeLightAtlas : register(PROBES_LIGHT_ATLAS);
-Texture2D<float2> ProbeDepthAtlas : register(PROBES_DISTANCES_ATLAS);
+Texture2DArray<float4> ProbeLightAtlas : register(PROBES_LIGHT_ATLAS);
+Texture2DArray<float2> ProbeDepthAtlas : register(PROBES_DISTANCES_ATLAS);
 
 SamplerState ProbeAtlasSampler : register(PROBES_ATLAS_SAMPLER);
 
@@ -14,25 +14,26 @@ float3 SampleProbeGI(float3 posWS, float3 normalWS)
     float3 lightSum = float3(0, 0, 0);
     float weightSum = 0;
 
-    posWS += normalWS * ProbesData.ProbeSpacing * 0.1;
+    uint cascade = SelectProbeCascade(posWS);
+    posWS += normalWS * GetProbeSpacing(cascade) * 0.1;
 
-    float3 localGridPos = WorldPosToLocalGridPos(posWS);
-    int3 baseLocalGridIndex = WorldPosToLocalGridIndex(posWS);
+    float3 localGridPos = WorldPosToLocalGridPos(posWS, cascade);
+    int3 baseLocalGridIndex = WorldPosToLocalGridIndex(posWS, cascade);
     float3 alpha = saturate(localGridPos - float3(baseLocalGridIndex));
 
     for (uint i = 0; i < 8; ++i)
     {
         int3 gridIndexOffset = int3(i, i >> 1, i >> 2) & int3(1, 1, 1);
         int3 localGridIndex = clamp(baseLocalGridIndex + gridIndexOffset, 0, int3(ProbesData.ProbeGridSize) - 1);
-        uint probeIndex = FlattenProbeGridIndex(LocalToStorageGridIndex(localGridIndex));
+        uint probeIndex = FlattenProbeGridIndex(LocalToStorageGridIndex(localGridIndex, cascade), cascade);
 
-        float3 probeWorldPos = GetProbeWorldPositionFromLocal(localGridIndex);
+        float3 probeWorldPos = GetProbeWorldPositionFromLocal(localGridIndex, cascade);
         float3 toProbe = normalize(probeWorldPos - posWS);
 
-        uint2 atlasCoord = GetAtlasPixelCoord(probeIndex);
+        uint3 atlasCoord = GetAtlasPixelCoord(probeIndex);
         float2 localCoord = OctahedralToUV(normalWS) * ProbesData.ProbeLightSize;
 
-        float4 lightAndBackfaceRatio = ProbeLightAtlas.SampleLevel(ProbeAtlasSampler, (atlasCoord + localCoord) * ProbesData.InvProbeAtlasSize, 0);
+        float4 lightAndBackfaceRatio = ProbeLightAtlas.SampleLevel(ProbeAtlasSampler, GetAtlasUV(atlasCoord, localCoord), 0);
         if (IsProbeBlocked(lightAndBackfaceRatio.w))
             continue;
 
@@ -46,7 +47,7 @@ float3 SampleProbeGI(float3 posWS, float3 normalWS)
             float distToProbe = length(probeWorldPos - posWS);
 
             float2 distancesLocalCoord = OctahedralToUV(-toProbe) * ProbesData.ProbeLightSize;
-            float2 distances = ProbeDepthAtlas.SampleLevel(ProbeAtlasSampler, (atlasCoord + distancesLocalCoord) * ProbesData.InvProbeAtlasSize, 0).xy;
+            float2 distances = ProbeDepthAtlas.SampleLevel(ProbeAtlasSampler, GetAtlasUV(atlasCoord, distancesLocalCoord), 0).xy;
             float mean = distances.x;
             float variance = abs(distances.x * distances.x - distances.y);
 

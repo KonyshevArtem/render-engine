@@ -3,25 +3,32 @@
 
 #include "../common/global_defines.h"
 
+#define PROBE_CASCADES_COUNT 2
+
+struct ProbeCascadeData
+{
+    float3 GridCenter;
+    float Spacing;
+
+    int3 GridOffset;
+    uint ProbeIndexOffset;
+};
+
 struct ProbeData
 {
     uint3 ProbeGridSize;
-    float ProbeSpacing;
+    uint ProbesPerCascade;
 
     uint ProbesPerRow;
     uint ProbesCount;
-    uint Padding2;
+    uint CascadesCount;
     uint ProbeLightSize;
 
     uint ProbesUpdatePerFrame;
     uint ProbeLightPaddedSize;
     float2 InvProbeAtlasSize;
 
-    float3 ProbeGridCenter;
-    float Padding0;
-
-    int3 ProbeGridOffset;
-    float Padding1;
+    ProbeCascadeData Cascades[PROBE_CASCADES_COUNT];
 };
 
 ConstantBuffer<ProbeData> ProbesData : register(PROBE_DATA);
@@ -31,9 +38,20 @@ bool IsProbeBlocked(float backfaceRatio)
     return backfaceRatio > 0.25;
 }
 
-float GetProbeMaxRayDistance()
+float GetProbeSpacing(uint cascade)
 {
-    return ProbesData.ProbeSpacing * 1.5 * 1.7320508;
+    return ProbesData.Cascades[cascade].Spacing;
+}
+
+float GetProbeMaxRayDistance(uint cascade)
+{
+    return GetProbeSpacing(cascade) * 1.5 * 1.7320508;
+}
+
+// Probe indices are global: cascade = probeIndex / ProbesPerCascade, each cascade is stored in its own atlas array slice
+uint GetProbeCascadeIndex(uint probeIndex)
+{
+    return min(probeIndex / ProbesData.ProbesPerCascade, ProbesData.CascadesCount - 1);
 }
 
 int3 PositiveMod(int3 a, int3 n)
@@ -41,18 +59,20 @@ int3 PositiveMod(int3 a, int3 n)
     return ((a % n) + n) % n;
 }
 
-uint3 LocalToStorageGridIndex(int3 localGridIndex)
+uint3 LocalToStorageGridIndex(int3 localGridIndex, uint cascade)
 {
-    return uint3(PositiveMod(localGridIndex + ProbesData.ProbeGridOffset, int3(ProbesData.ProbeGridSize)));
+    return uint3(PositiveMod(localGridIndex + ProbesData.Cascades[cascade].GridOffset, int3(ProbesData.ProbeGridSize)));
 }
 
-int3 StorageToLocalGridIndex(uint3 storageGridIndex)
+int3 StorageToLocalGridIndex(uint3 storageGridIndex, uint cascade)
 {
-    return PositiveMod(int3(storageGridIndex) - ProbesData.ProbeGridOffset, int3(ProbesData.ProbeGridSize));
+    return PositiveMod(int3(storageGridIndex) - ProbesData.Cascades[cascade].GridOffset, int3(ProbesData.ProbeGridSize));
 }
 
 uint3 ProbeIndexToGridIndex(uint probeIndex)
 {
+    probeIndex %= ProbesData.ProbesPerCascade;
+
     uint3 idx;
     idx.x = probeIndex % ProbesData.ProbeGridSize.x;
     idx.y = (probeIndex / ProbesData.ProbeGridSize.x) % ProbesData.ProbeGridSize.y;
@@ -60,47 +80,80 @@ uint3 ProbeIndexToGridIndex(uint probeIndex)
     return idx;
 }
 
-float3 GetGridStartPos()
+float3 GetGridStartPos(uint cascade)
 {
-    float3 halfGridSize = float3(ProbesData.ProbeGridSize - 1) * ProbesData.ProbeSpacing * 0.5;
-    return ProbesData.ProbeGridCenter - halfGridSize;
+    float3 halfGridSize = float3(ProbesData.ProbeGridSize - 1) * GetProbeSpacing(cascade) * 0.5;
+    return ProbesData.Cascades[cascade].GridCenter - halfGridSize;
 }
 
-float3 GetProbeWorldPositionFromLocal(int3 localGridIndex)
+float3 GetProbeWorldPositionFromLocal(int3 localGridIndex, uint cascade)
 {
-    return GetGridStartPos() + float3(localGridIndex) * ProbesData.ProbeSpacing;
+    return GetGridStartPos(cascade) + float3(localGridIndex) * GetProbeSpacing(cascade);
 }
 
-float3 GetProbeWorldPosition(uint3 storageGridIndex)
+float3 GetProbeWorldPosition(uint probeIndex)
 {
-    return GetProbeWorldPositionFromLocal(StorageToLocalGridIndex(storageGridIndex));
+    uint cascade = GetProbeCascadeIndex(probeIndex);
+    return GetProbeWorldPositionFromLocal(StorageToLocalGridIndex(ProbeIndexToGridIndex(probeIndex), cascade), cascade);
 }
 
-float3 WorldPosToLocalGridPos(float3 worldPos)
+float3 WorldPosToLocalGridPos(float3 worldPos, uint cascade)
 {
-    return (worldPos - GetGridStartPos()) / ProbesData.ProbeSpacing;
+    return (worldPos - GetGridStartPos(cascade)) / GetProbeSpacing(cascade);
 }
 
-int3 WorldPosToLocalGridIndex(float3 worldPos)
+int3 WorldPosToLocalGridIndex(float3 worldPos, uint cascade)
 {
-    return clamp(int3(floor(WorldPosToLocalGridPos(worldPos))), 0, int3(ProbesData.ProbeGridSize) - 1);
+    return clamp(int3(floor(WorldPosToLocalGridPos(worldPos, cascade))), 0, int3(ProbesData.ProbeGridSize) - 1);
 }
 
-uint FlattenProbeGridIndex(uint3 gridIndex)
+// True if all 8 probes surrounding the position belong to the cascade
+bool IsInsideProbeCascade(float3 worldPos, uint cascade)
 {
-    return gridIndex.x + gridIndex.y * ProbesData.ProbeGridSize.x + gridIndex.z * ProbesData.ProbeGridSize.x * ProbesData.ProbeGridSize.y;
+    float3 localGridPos = WorldPosToLocalGridPos(worldPos, cascade);
+    return all(localGridPos >= 0) && all(localGridPos <= float3(ProbesData.ProbeGridSize - 1));
 }
 
-uint2 GetAtlasPixelCoord(uint probeIndex, bool addBorder)
+// Smallest cascade covering the position, falls back to the largest one
+uint SelectProbeCascade(float3 worldPos)
+{
+    for (uint i = 0; i < ProbesData.CascadesCount - 1; ++i)
+    {
+        if (IsInsideProbeCascade(worldPos, i))
+            return i;
+    }
+
+    return ProbesData.CascadesCount - 1;
+}
+
+uint FlattenProbeGridIndex(uint3 gridIndex, uint cascade)
+{
+    return ProbesData.Cascades[cascade].ProbeIndexOffset + gridIndex.x + gridIndex.y * ProbesData.ProbeGridSize.x + gridIndex.z * ProbesData.ProbeGridSize.x * ProbesData.ProbeGridSize.y;
+}
+
+uint2 GetAtlasTilePixelCoord(uint tileIndex, bool addBorder)
 {
     uint border = addBorder ? 1 : 0;
-    uint2 tileCoord = uint2(probeIndex % ProbesData.ProbesPerRow, probeIndex / ProbesData.ProbesPerRow);
+    uint2 tileCoord = uint2(tileIndex % ProbesData.ProbesPerRow, tileIndex / ProbesData.ProbesPerRow);
     return tileCoord * (ProbesData.ProbeLightPaddedSize + 2 * border) + border;
 }
 
-uint2 GetAtlasPixelCoord(uint probeIndex)
+// Temp atlases are plain 2D textures indexed by update slot, without border
+uint2 GetTempAtlasPixelCoord(uint tempProbeIndex)
 {
-    return GetAtlasPixelCoord(probeIndex, true);
+    return GetAtlasTilePixelCoord(tempProbeIndex, false);
+}
+
+// xy - pixel coord of the probe tile inside its cascade slice, z - array slice
+uint3 GetAtlasPixelCoord(uint probeIndex)
+{
+    uint cascade = GetProbeCascadeIndex(probeIndex);
+    return uint3(GetAtlasTilePixelCoord(probeIndex % ProbesData.ProbesPerCascade, true), cascade);
+}
+
+float3 GetAtlasUV(uint3 atlasCoord, float2 localCoord)
+{
+    return float3((float2(atlasCoord.xy) + localCoord) * ProbesData.InvProbeAtlasSize, atlasCoord.z);
 }
 
 float SignNotZero(float v)

@@ -26,8 +26,9 @@ namespace RaytracingProbesLocal
 RaytracingProbes::RaytracingProbes(const std::shared_ptr<RaytracingScene>& rtScene) :
 	m_RaytracingProbesEnabled(true),
 	m_DebugDrawProbes(false),
+	m_DebugDrawCascadeProbes{},
 	m_DebugDrawProbeGI(false),
-	m_ProbeSpacing(2.0f),
+	m_ProbeSpacing{2.0f, 8.0f},
 	m_ProbesGridSize(32, 8, 32),
 	m_ProbesPerUpdate(1024),
 	m_NextUpdateProbeIndex(0),
@@ -37,8 +38,11 @@ RaytracingProbes::RaytracingProbes(const std::shared_ptr<RaytracingScene>& rtSce
 {
 	DeveloperConsole::AddCommand(L"Raytracing.Probes.Enabled", &m_RaytracingProbesEnabled);
 	DeveloperConsole::AddCommand(L"Raytracing.Probes.Debug.DrawProbes", &m_DebugDrawProbes);
+	DeveloperConsole::AddCommand(L"Raytracing.Probes.Debug.DrawProbes.0", &m_DebugDrawCascadeProbes[0]);
+	DeveloperConsole::AddCommand(L"Raytracing.Probes.Debug.DrawProbes.1", &m_DebugDrawCascadeProbes[1]);
 	DeveloperConsole::AddCommand(L"Raytracing.Probes.Debug.DrawGI", &m_DebugDrawProbeGI);
-	DeveloperConsole::AddCommand(L"Raytracing.Probes.Spacing", &m_ProbeSpacing);
+	DeveloperConsole::AddCommand(L"Raytracing.Probes.Spacing.0", &m_ProbeSpacing[0]);
+	DeveloperConsole::AddCommand(L"Raytracing.Probes.Spacing.1", &m_ProbeSpacing[1]);
 	DeveloperConsole::AddCommand(L"Raytracing.Probes.GridSize.X", &m_ProbesGridSize.x);
 	DeveloperConsole::AddCommand(L"Raytracing.Probes.GridSize.Y", &m_ProbesGridSize.y);
 	DeveloperConsole::AddCommand(L"Raytracing.Probes.GridSize.Z", &m_ProbesGridSize.z);
@@ -85,12 +89,13 @@ void RaytracingProbes::Prepare(RenderData& renderData)
 		ClearTextureResources();
 	}
 
-	const uint32_t probesCount = m_ProbesGridSize.x * m_ProbesGridSize.y * m_ProbesGridSize.z;
+	const uint32_t probesPerCascade = GetProbesPerCascade();
+	const uint32_t probesCount = probesPerCascade * k_CascadesCount;
 	const uint32_t paddedLightSize = m_ProbeLightSize + m_ProbeLightPadding;
 	const uint32_t paddedLightSizeWithBorder = paddedLightSize + RaytracingProbesLocal::k_ProbesBorderSize;
 
 	const uint32_t probesPerRow = RaytracingProbesLocal::k_ProbesPerAtlasRow;
-	const uint32_t atlasRows = std::max<uint32_t>((probesCount + probesPerRow - 1) / probesPerRow, 1);
+	const uint32_t atlasRows = std::max<uint32_t>((probesPerCascade + probesPerRow - 1) / probesPerRow, 1);
 	const uint32_t tempAtlasRows = std::max<uint32_t>((m_ProbesPerUpdate + probesPerRow - 1) / probesPerRow, 1);
 
 	const uint32_t atlasWidth = probesPerRow * paddedLightSizeWithBorder;
@@ -98,15 +103,20 @@ void RaytracingProbes::Prepare(RenderData& renderData)
 	const uint32_t tempAtlasWidth = std::min<uint32_t>(m_ProbesPerUpdate, probesPerRow) * paddedLightSize;
 	const uint32_t tempAtlasHeight = tempAtlasRows * paddedLightSize;
 
-	UpdateTextureResources(m_ProbeLightAtlas, atlasWidth, atlasHeight, TextureInternalFormat::RGBA16F, "ProbeLightAtlas");
-	UpdateTextureResources(m_ProbeDepthAtlas, atlasWidth, atlasHeight, TextureInternalFormat::RG16F, "ProbeDepthAtlas");
-	UpdateTextureResources(m_ProbeTempLightAtlas, tempAtlasWidth, tempAtlasHeight, TextureInternalFormat::RGBA16F, "ProbeTempLightAtlas");
-	UpdateTextureResources(m_ProbeTempDepthAtlas, tempAtlasWidth, tempAtlasHeight, TextureInternalFormat::R16F, "ProbeTempDepthAtlas");
+	// One array slice per cascade
+	UpdateTextureResources(m_ProbeLightAtlas, TextureType::TEXTURE_2D_ARRAY, atlasWidth, atlasHeight, k_CascadesCount, TextureInternalFormat::RGBA16F, "ProbeLightAtlas");
+	UpdateTextureResources(m_ProbeDepthAtlas, TextureType::TEXTURE_2D_ARRAY, atlasWidth, atlasHeight, k_CascadesCount, TextureInternalFormat::RG16F, "ProbeDepthAtlas");
+	UpdateTextureResources(m_ProbeTempLightAtlas, TextureType::TEXTURE_2D, tempAtlasWidth, tempAtlasHeight, 1, TextureInternalFormat::RGBA16F, "ProbeTempLightAtlas");
+	UpdateTextureResources(m_ProbeTempDepthAtlas, TextureType::TEXTURE_2D, tempAtlasWidth, tempAtlasHeight, 1, TextureInternalFormat::R16F, "ProbeTempDepthAtlas");
 
 	CollectUpdateProbeIndices(probesCount);
 
-	const Vector3 cameraGridPos = renderData.ViewMatrix.Invert().GetPosition() / m_ProbeSpacing;
-	m_ProbesGridOffset = Vector3I(static_cast<int>(std::floor(cameraGridPos.x)), static_cast<int>(std::floor(cameraGridPos.y)), static_cast<int>(std::floor(cameraGridPos.z)));
+	const Vector3 cameraPos = renderData.ViewMatrix.Invert().GetPosition();
+	for (uint32_t i = 0; i < k_CascadesCount; ++i)
+	{
+		const Vector3 cameraGridPos = cameraPos / m_ProbeSpacing[i];
+		m_ProbesGridOffset[i] = Vector3I(static_cast<int>(std::floor(cameraGridPos.x)), static_cast<int>(std::floor(cameraGridPos.y)), static_cast<int>(std::floor(cameraGridPos.z)));
+	}
 }
 
 void RaytracingProbes::Execute(const RenderData& renderData)
@@ -171,7 +181,12 @@ void RaytracingProbes::ExecuteDebug(const RenderData& renderData)
 	{
 		Vector2I MouseCoord;
 		Vector2 InvTargetSize;
-	} debugData;
+
+		uint32_t DrawCascadesMask;
+		uint32_t Padding0;
+		uint32_t Padding1;
+		uint32_t Padding2;
+	} debugData{};
 
 	if (!m_ProbesDebugDataBuffer)
 	{
@@ -184,11 +199,19 @@ void RaytracingProbes::ExecuteDebug(const RenderData& renderData)
 
 	debugData.MouseCoord = Vector2I(Input::GetMousePosition().x, Input::GetMousePosition().y);
 	debugData.InvTargetSize = Vector2(1.0f / renderData.CameraDepthTarget.Texture->GetWidth(), 1.0f / renderData.CameraDepthTarget.Texture->GetHeight());
+
+	// DrawProbes shows every cascade, DrawProbes.N adds only cascade N
+	for (uint32_t i = 0; i < k_CascadesCount; ++i)
+	{
+		if (m_DebugDrawProbes || m_DebugDrawCascadeProbes[i])
+			debugData.DrawCascadesMask |= 1u << i;
+	}
+
 	m_ProbesDebugDataBuffer->SetData(&debugData, 0, sizeof(debugData));
 
 	UpdateProbesData();
 
-	if (m_DebugDrawProbes && m_DebugDrawProbesShader && m_DebugDrawProbesShader->IsValid())
+	if (debugData.DrawCascadesMask != 0 && m_DebugDrawProbesShader && m_DebugDrawProbesShader->IsValid())
 	{
 		Profiler::Marker _("RaytracingProbes::DebugDrawProbes");
 
@@ -206,7 +229,7 @@ void RaytracingProbes::ExecuteDebug(const RenderData& renderData)
 			GraphicsBackend::Current()->BindConstantBuffer(m_ProbesDebugDataBuffer->GetBackendBuffer(), 1, 0, sizeof(debugData));
 			GraphicsBackend::Current()->BindTexture(renderData.CameraDepthTarget.View->GetBackendTextureView(), 1);
 
-			const uint32_t probesCount = m_ProbesGridSize.x * m_ProbesGridSize.y * m_ProbesGridSize.z;
+			const uint32_t probesCount = GetProbesPerCascade() * k_CascadesCount;
 
 			GraphicsBackend::Current()->UseProgram(m_DebugDrawProbesShader->GetProgram(m_SphereMesh));
 			GraphicsBackend::Current()->DrawElementsInstanced(m_SphereMesh->GetGraphicsBackendGeometry(), m_SphereMesh->GetPrimitiveType(), m_SphereMesh->GetIndexCount(), m_SphereMesh->GetIndicesDataType(), probesCount);
@@ -285,18 +308,32 @@ void RaytracingProbes::LoadShaders(bool reload)
 void RaytracingProbes::UpdateProbesData() const
 {
 	ProbesData data;
+	const uint32_t probesPerCascade = GetProbesPerCascade();
+
 	data.GridSize = m_ProbesGridSize;
-	data.Spacing = m_ProbeSpacing;
+	data.ProbesPerCascade = probesPerCascade;
 	data.ProbesPerRow = RaytracingProbesLocal::k_ProbesPerAtlasRow;
-	data.ProbeCount = m_ProbesGridSize.x * m_ProbesGridSize.y * m_ProbesGridSize.z;
+	data.ProbeCount = probesPerCascade * k_CascadesCount;
+	data.CascadesCount = k_CascadesCount;
 	data.ProbeLightSize = m_ProbeLightSize;
 	data.ProbesUpdatePerFrame = static_cast<uint32_t>(m_UpdateProbeIndices.size());
 	data.ProbeLightPaddedSize = m_ProbeLightSize + m_ProbeLightPadding;
 	data.InvProbeAtlasSize = Vector2(1.0f / m_ProbeLightAtlas.Texture->GetWidth(), 1.0f / m_ProbeLightAtlas.Texture->GetHeight());
-	data.GridCenter = Vector3(m_ProbesGridOffset) * m_ProbeSpacing;
-	data.GridOffset = m_ProbesGridOffset;
+
+	for (uint32_t i = 0; i < k_CascadesCount; ++i)
+	{
+		data.Cascades[i].GridCenter = Vector3(m_ProbesGridOffset[i]) * m_ProbeSpacing[i];
+		data.Cascades[i].Spacing = m_ProbeSpacing[i];
+		data.Cascades[i].GridOffset = m_ProbesGridOffset[i];
+		data.Cascades[i].ProbeIndexOffset = probesPerCascade * i;
+	}
 
 	m_ProbesDataBuffer->SetData(&data, 0, sizeof(data));
+}
+
+uint32_t RaytracingProbes::GetProbesPerCascade() const
+{
+	return m_ProbesGridSize.x * m_ProbesGridSize.y * m_ProbesGridSize.z;
 }
 
 void RaytracingProbes::CollectUpdateProbeIndices(uint32_t probesCount)
@@ -332,18 +369,19 @@ void RaytracingProbes::UploadUpdateProbeIndices()
 	m_UpdateProbeIndicesBuffer->SetData(m_UpdateProbeIndices.data(), 0, size);
 }
 
-void RaytracingProbes::UpdateTextureResources(TextureResources& textureResources, uint32_t width, uint32_t height, TextureInternalFormat format, const std::string& name) const
+void RaytracingProbes::UpdateTextureResources(TextureResources& textureResources, TextureType type, uint32_t width, uint32_t height, uint32_t depth, TextureInternalFormat format, const std::string& name) const
 {
-	if (textureResources.Texture && textureResources.Texture->GetWidth() == width && textureResources.Texture->GetHeight() == height)
-		return;
-
 	GraphicsBackendTextureDescriptor descriptor{};
-	descriptor.Type = TextureType::TEXTURE_2D;
+	descriptor.Type = type;
 	descriptor.Linear = true;
 	descriptor.ReadWrite = true;
 	descriptor.Format = format;
 	descriptor.Width = width;
 	descriptor.Height = height;
+	descriptor.Depth = depth;
+
+	if (textureResources.Texture && textureResources.Texture->GetTextureDescriptor() == descriptor)
+		return;
 
 	GraphicsBackendTextureViewDescriptor viewDescriptor{};
 	viewDescriptor.Format = format;

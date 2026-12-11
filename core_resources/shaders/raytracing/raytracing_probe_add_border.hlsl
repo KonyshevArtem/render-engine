@@ -1,7 +1,7 @@
 #include "probes_common.h"
 
-RWTexture2D<float4> OutProbeLightAtlas : register(u0);
-RWTexture2D<float2> OutProbeDepthAtlas : register(u1);
+RWTexture2DArray<float4> OutProbeLightAtlas : register(u0);
+RWTexture2DArray<float2> OutProbeDepthAtlas : register(u1);
 
 StructuredBuffer<uint> UpdateProbeIndices : register(t0, space1);
 
@@ -15,10 +15,10 @@ uint2 WrapOctahedral(int2 coord, uint size)
     return wrapped;
 }
 
-void AddBorderPixel(uint2 atlasCoord, int2 unwrappedCoord)
+void AddBorderPixel(uint3 atlasCoord, int2 unwrappedCoord)
 {
-    uint2 srcCoord = atlasCoord + WrapOctahedral(unwrappedCoord, ProbesData.ProbeLightSize);
-    uint2 dstCoord = uint2(int2(atlasCoord) + unwrappedCoord);
+    uint3 srcCoord = atlasCoord + uint3(WrapOctahedral(unwrappedCoord, ProbesData.ProbeLightSize), 0);
+    uint3 dstCoord = uint3(uint2(int2(atlasCoord.xy) + unwrappedCoord), atlasCoord.z);
 
     OutProbeLightAtlas[dstCoord] = OutProbeLightAtlas[srcCoord];
     OutProbeDepthAtlas[dstCoord] = OutProbeDepthAtlas[srcCoord].xy;
@@ -32,7 +32,7 @@ void computeMain(uint3 dtid : SV_DispatchThreadID)
 
     uint probeIndex = UpdateProbeIndices[dtid.x];
 
-    uint2 atlasCoord = GetAtlasPixelCoord(probeIndex);
+    uint3 atlasCoord = GetAtlasPixelCoord(probeIndex);
 
     for (uint i = 0; i < ProbesData.ProbeLightSize; ++i)
     {

@@ -358,16 +358,17 @@ namespace DX12Local
     constexpr TextureInternalFormat k_SwapChainDepthFormat = TextureInternalFormat::DEPTH_24_STENCIL_8;
 
     constexpr int k_MaxResourcesPerDraw = 8;
+    constexpr int k_MaxTexturesPerDraw = 16;
     constexpr int k_MaxRTResources = 1;
 
     constexpr int k_TexturesDescriptorsOffset = 0;
-    constexpr int k_BuffersDescriptorsOffset = k_TexturesDescriptorsOffset + k_MaxResourcesPerDraw;
+    constexpr int k_BuffersDescriptorsOffset = k_TexturesDescriptorsOffset + k_MaxTexturesPerDraw;
     constexpr int k_ConstantBuffersDescriptorsOffset = k_BuffersDescriptorsOffset + k_MaxResourcesPerDraw;
     constexpr int k_RWTexturesDescriptorsOffset = k_ConstantBuffersDescriptorsOffset + k_MaxResourcesPerDraw;
     constexpr int k_RWBufferDescriptorsOffset = k_RWTexturesDescriptorsOffset + k_MaxResourcesPerDraw;
     constexpr int k_RTResourcesDescriptorsOffset = k_RWBufferDescriptorsOffset + k_MaxResourcesPerDraw;
 
-	constexpr int k_ResourceDescriptorHeapAdvance = k_MaxResourcesPerDraw * 5 + k_MaxRTResources; // SRV Textures, SRV Buffers, CBV, UAV Textures, UAV Buffers, RT Resources
+	constexpr int k_ResourceDescriptorHeapAdvance = k_MaxTexturesPerDraw + k_MaxResourcesPerDraw * 4 + k_MaxRTResources; // SRV Textures, SRV Buffers, CBV, UAV Textures, UAV Buffers, RT Resources
     constexpr int k_SamplerDescriptorHeapAdvance = k_MaxResourcesPerDraw;
 
     constexpr int k_ResourceDescriptorHeapCapacity = k_ResourceDescriptorHeapAdvance * 512;
@@ -804,7 +805,7 @@ namespace DX12Local
 
 		constexpr int resourceRangesCount = 6;
         CD3DX12_DESCRIPTOR_RANGE1 resourceRanges[resourceRangesCount];
-        resourceRanges[0].Init(D3D12_DESCRIPTOR_RANGE_TYPE_SRV, k_MaxResourcesPerDraw, 0, 0, D3D12_DESCRIPTOR_RANGE_FLAG_DESCRIPTORS_VOLATILE); // textures
+        resourceRanges[0].Init(D3D12_DESCRIPTOR_RANGE_TYPE_SRV, k_MaxTexturesPerDraw, 0, 0, D3D12_DESCRIPTOR_RANGE_FLAG_DESCRIPTORS_VOLATILE); // textures
         resourceRanges[1].Init(D3D12_DESCRIPTOR_RANGE_TYPE_SRV, k_MaxResourcesPerDraw, 0, 1, D3D12_DESCRIPTOR_RANGE_FLAG_DESCRIPTORS_VOLATILE); // buffers
         resourceRanges[2].Init(D3D12_DESCRIPTOR_RANGE_TYPE_CBV, k_MaxResourcesPerDraw, 0, 0, D3D12_DESCRIPTOR_RANGE_FLAG_DESCRIPTORS_VOLATILE); // constant buffers
         resourceRanges[3].Init(D3D12_DESCRIPTOR_RANGE_TYPE_UAV, k_MaxResourcesPerDraw, 0, 0, D3D12_DESCRIPTOR_RANGE_FLAG_DESCRIPTORS_VOLATILE | D3D12_DESCRIPTOR_RANGE_FLAG_DATA_VOLATILE); // RW textures
@@ -1306,7 +1307,7 @@ void GraphicsBackendDX12::DeleteSampler_Internal(const GraphicsBackendSampler& s
 
 void GraphicsBackendDX12::BindTexture_Internal(const GraphicsBackendTextureView& textureView, uint32_t index)
 {
-    assert(index < DX12Local::k_MaxResourcesPerDraw);
+    assert(index < DX12Local::k_MaxTexturesPerDraw);
 
     const DX12Local::ResourceViewData* resourceViewData = static_cast<DX12Local::ResourceViewData*>(textureView.TextureView);
 	DX12Local::AddPendingResourceTransition(resourceViewData->ResourceData, D3D12_RESOURCE_STATE_ALL_SHADER_RESOURCE);

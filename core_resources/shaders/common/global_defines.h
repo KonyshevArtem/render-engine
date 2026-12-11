@@ -25,6 +25,7 @@
 #define PROBES_LIGHT_ATLAS                     t3
 #define PROBES_ATLAS_SAMPLER                   s3
 #define PROBES_DISTANCES_ATLAS                 t7
+#define PROBES_BLUE_NOISE                      t8
 
 #define PROBE_DATA      b4
 #define LIGHTING_DATA   b5

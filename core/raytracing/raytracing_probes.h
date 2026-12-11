@@ -54,6 +54,11 @@ private:
         uint32_t ProbeLightPaddedSize;
 		Vector2 InvProbeAtlasSize;
 
+        uint32_t BlueNoiseSize;
+        uint32_t Padding0;
+        uint32_t Padding1;
+        uint32_t Padding2;
+
         ProbeCascadeData Cascades[k_CascadesCount];
 	};
 
@@ -91,6 +96,7 @@ private:
     TextureResources m_ProbeLightAtlas;
     TextureResources m_ProbeDepthAtlas;
     TextureResources m_DebugProbeGITarget;
+    TextureResources m_BlueNoiseTexture;
 
     FileWatcher m_FileWatcher;
 

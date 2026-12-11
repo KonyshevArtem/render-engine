@@ -33,7 +33,7 @@ float4 fragmentMain(float4 pixelCoord : SV_Position) : SV_Target
     float3 worldPos = ClipToWorldPosition(float3(clipPos, depth), _InvVPMatrix);
     float3 worldNormal = normalMetallic.xyz * 2 - 1;
     
-    float3 light = SampleProbeGI(worldPos, worldNormal);
+    float3 light = SampleProbeGI(worldPos, worldNormal, GetProbeCascadeDitherNoise(pixelCoord.xy));
 
     return float4(light, 1);
 }

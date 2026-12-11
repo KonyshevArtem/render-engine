@@ -19,6 +19,7 @@ namespace GlobalConstants
         DIRECTIONAL_SHADOW_MAP = 5,
         PUNCTUAL_LIGHT_SHADOW_ATLAS = 6,
         PROBE_DISTANCES = 7,
+        PROBE_BLUE_NOISE = 8,
 
         RT_SHADOW_MASK = DIRECTIONAL_SHADOW_MAP,
     };

@@ -216,10 +216,11 @@ float3 GetDirectLight(float3 posWS, float3 normalWS, float3 albedo, float roughn
     return directLighting;
 }
 
-float3 GetIndirectLight(float3 posWS, float3 normalWS, float3 albedo)
+float3 GetIndirectLight(float3 posWS, float3 normalWS, float3 albedo, uint2 pixelPos, bool ditherProbeCascades)
 {
 #ifdef PROBE_GI
-    float3 indirectLighting = SampleProbeGI(posWS, normalWS);
+    float cascadeNoise = ditherProbeCascades ? GetProbeCascadeDitherNoise(pixelPos) : 0;
+    float3 indirectLighting = SampleProbeGI(posWS, normalWS, cascadeNoise);
 #else
     float3 indirectLighting = _AmbientLight;
 #endif
@@ -238,17 +239,22 @@ float3 GetReflection(float3 normalWS, float3 posWS, float3 albedo, float roughne
 #endif
 }
 
-float3 getLightPBR(float3 posWS, float3 normalWS, float3 albedo, float roughness, float metallness, float3 cameraPosWS, uint2 pixelPos, bool isOpaque)
+float3 getLightPBR(float3 posWS, float3 normalWS, float3 albedo, float roughness, float metallness, float3 cameraPosWS, uint2 pixelPos, bool isOpaque, bool ditherProbeCascades)
 {
     float3 directLighting = GetDirectLight(posWS, normalWS, albedo, roughness, metallness, cameraPosWS, pixelPos, isOpaque);
-    float3 indirectLighting = GetIndirectLight(posWS, normalWS, albedo);
+    float3 indirectLighting = GetIndirectLight(posWS, normalWS, albedo, pixelPos, ditherProbeCascades);
     float3 reflection = GetReflection(normalWS, posWS, albedo, roughness, metallness, cameraPosWS);
     return indirectLighting + directLighting + reflection;
 }
 
+float3 getLightPBR(float3 posWS, float3 normalWS, float3 albedo, float roughness, float metallness, float3 cameraPosWS, uint2 pixelPos, bool isOpaque)
+{
+    return getLightPBR(posWS, normalWS, albedo, roughness, metallness, cameraPosWS, pixelPos, isOpaque, true);
+}
+
 float3 getLightPBR(float3 posWS, float3 normalWS, float3 albedo, float roughness, float metallness, float3 cameraPosWS)
 {
-	return getLightPBR(posWS, normalWS, albedo, roughness, metallness, cameraPosWS, uint2(0, 0), false);
+	return getLightPBR(posWS, normalWS, albedo, roughness, metallness, cameraPosWS, uint2(0, 0), false, false);
 }
 
 #endif // LIGHTING_H

@@ -52,6 +52,12 @@ RaytracingProbes::RaytracingProbes(const std::shared_ptr<RaytracingScene>& rtSce
 
 	m_SphereMesh = Resources::Load<Mesh>("core_resources/models/sphere");
 
+	m_BlueNoiseTexture.Texture = Resources::Load<Texture>("core_resources/textures/noise/blue_noise");
+
+	GraphicsBackendTextureViewDescriptor noiseTextureViewDescriptor{};
+	noiseTextureViewDescriptor.Format = m_BlueNoiseTexture.Texture->GetTextureDescriptor().Format;
+	m_BlueNoiseTexture.View = std::make_shared<TextureView>(m_BlueNoiseTexture.Texture, noiseTextureViewDescriptor, "RaytracingProbes/BlueNoiseTextureView");
+
 	GraphicsBackendBufferDescriptor bufferDescriptor{};
 	bufferDescriptor.Size = sizeof(ProbesData);
 	bufferDescriptor.AllowCPUWrites = true;
@@ -296,6 +302,7 @@ void RaytracingProbes::BindResources() const
 
 	GraphicsBackend::Current()->BindTextureSampler(m_ProbeLightAtlas.View->GetBackendTextureView(), m_ProbeLightAtlas.Texture->GetBackendSampler(), GlobalConstants::TextureIndex::PROBE_LIGHT);
 	GraphicsBackend::Current()->BindTexture(m_ProbeDepthAtlas.View->GetBackendTextureView(), GlobalConstants::TextureIndex::PROBE_DISTANCES);
+	GraphicsBackend::Current()->BindTexture(m_BlueNoiseTexture.View->GetBackendTextureView(), GlobalConstants::TextureIndex::PROBE_BLUE_NOISE);
 	GraphicsBackend::Current()->BindConstantBuffer(m_ProbesDataBuffer->GetBackendBuffer(), GlobalConstants::ConstantBufferIndex::PROBE_DATA, 0, sizeof(ProbesData));
 }
 
@@ -310,7 +317,7 @@ void RaytracingProbes::LoadShaders(bool reload)
 
 void RaytracingProbes::UpdateProbesData() const
 {
-	ProbesData data;
+	ProbesData data{};
 	const uint32_t probesPerCascade = GetProbesPerCascade();
 
 	data.GridSize = m_ProbesGridSize;
@@ -322,6 +329,7 @@ void RaytracingProbes::UpdateProbesData() const
 	data.ProbesUpdatePerFrame = static_cast<uint32_t>(m_UpdateProbeIndices.size());
 	data.ProbeLightPaddedSize = m_ProbeLightSize + m_ProbeLightPadding;
 	data.InvProbeAtlasSize = Vector2(1.0f / m_ProbeLightAtlas.Texture->GetWidth(), 1.0f / m_ProbeLightAtlas.Texture->GetHeight());
+	data.BlueNoiseSize = m_BlueNoiseTexture.Texture->GetWidth(); // Blue noise texture is square
 
 	for (uint32_t i = 0; i < k_CascadesCount; ++i)
 	{

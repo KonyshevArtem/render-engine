@@ -7,14 +7,23 @@
 Texture2DArray<float4> ProbeLightAtlas : register(PROBES_LIGHT_ATLAS);
 Texture2DArray<float2> ProbeDepthAtlas : register(PROBES_DISTANCES_ATLAS);
 
+Texture2D<float2> ProbeBlueNoise : register(PROBES_BLUE_NOISE);
+
 SamplerState ProbeAtlasSampler : register(PROBES_ATLAS_SAMPLER);
 
-float3 SampleProbeGI(float3 posWS, float3 normalWS)
+// Screen-space blue noise for dithering the transition between cascades, noise texture is square
+float GetProbeCascadeDitherNoise(uint2 pixelPos)
+{
+    return ProbeBlueNoise.Load(int3(pixelPos % ProbesData.BlueNoiseSize, 0)).x;
+}
+
+// cascadeNoise in [0, 1] dithers the transition between cascades, 0 gives a hard transition
+float3 SampleProbeGI(float3 posWS, float3 normalWS, float cascadeNoise)
 {
     float3 lightSum = float3(0, 0, 0);
     float weightSum = 0;
 
-    uint cascade = SelectProbeCascade(posWS);
+    uint cascade = SelectProbeCascade(posWS, cascadeNoise);
     posWS += normalWS * GetProbeSpacing(cascade) * 0.1;
 
     float3 localGridPos = WorldPosToLocalGridPos(posWS, cascade);

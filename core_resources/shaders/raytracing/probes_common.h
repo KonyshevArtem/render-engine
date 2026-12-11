@@ -28,6 +28,11 @@ struct ProbeData
     uint ProbeLightPaddedSize;
     float2 InvProbeAtlasSize;
 
+    uint BlueNoiseSize;
+    uint Padding0;
+    uint Padding1;
+    uint Padding2;
+
     ProbeCascadeData Cascades[PROBE_CASCADES_COUNT];
 };
 
@@ -107,23 +112,36 @@ int3 WorldPosToLocalGridIndex(float3 worldPos, uint cascade)
     return clamp(int3(floor(WorldPosToLocalGridPos(worldPos, cascade))), 0, int3(ProbesData.ProbeGridSize) - 1);
 }
 
+// Distance in probe cells from the position to the closest outer row of probes of the cascade, negative outside of the cascade
+float GetProbeCascadeEdgeDistance(float3 worldPos, uint cascade)
+{
+    float3 localGridPos = WorldPosToLocalGridPos(worldPos, cascade);
+    float3 edgeDistance = min(localGridPos, float3(ProbesData.ProbeGridSize - 1) - localGridPos);
+    return min(edgeDistance.x, min(edgeDistance.y, edgeDistance.z));
+}
+
 // True if all 8 probes surrounding the position belong to the cascade
 bool IsInsideProbeCascade(float3 worldPos, uint cascade)
 {
-    float3 localGridPos = WorldPosToLocalGridPos(worldPos, cascade);
-    return all(localGridPos >= 0) && all(localGridPos <= float3(ProbesData.ProbeGridSize - 1));
+    return GetProbeCascadeEdgeDistance(worldPos, cascade) >= 0;
 }
 
-// Smallest cascade covering the position, falls back to the largest one
-uint SelectProbeCascade(float3 worldPos)
+// Smallest cascade covering the position, falls back to the largest one.
+// Between the one-before-last and the last row of probes the choice is dithered towards the next cascade with noise in [0, 1]
+uint SelectProbeCascade(float3 worldPos, float noise)
 {
     for (uint i = 0; i < ProbesData.CascadesCount - 1; ++i)
     {
-        if (IsInsideProbeCascade(worldPos, i))
+        if (GetProbeCascadeEdgeDistance(worldPos, i) > noise)
             return i;
     }
 
     return ProbesData.CascadesCount - 1;
+}
+
+uint SelectProbeCascade(float3 worldPos)
+{
+    return SelectProbeCascade(worldPos, 0);
 }
 
 uint FlattenProbeGridIndex(uint3 gridIndex, uint cascade)

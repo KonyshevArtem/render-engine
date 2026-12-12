@@ -34,6 +34,7 @@ namespace GlobalConstants
 
     enum BufferIndex
     {
+        RT_MATERIALS = 4,
         RT_PER_INSTANCE_DATA = 5,
         INSTANCING_MATRICES_ENTRIES = 6,
 		TRANSFORM_MATRICES = 7,

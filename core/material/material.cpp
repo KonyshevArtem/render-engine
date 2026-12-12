@@ -40,6 +40,7 @@ void Material::SetTexture(const std::string& name, std::shared_ptr<Texture> text
 	textureResources.Texture = texture;
 
     m_Textures[it->second.Binding] = textureResources;
+    ++m_TexturesVersion;
     if (!texture)
 	    return;
 

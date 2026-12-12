@@ -9,6 +9,14 @@ struct PerInstanceData
     uint IndicesBufferIndex;
     uint VertexStride;
     uint UVOffset;
+    uint RTMaterialIndex; // Index into RTMaterials
+    uint Padding0;
+    uint Padding1;
+    uint Padding2;
+};
+
+struct RTMaterialData
+{
     uint AlbedoTextureId; // Index into BindlessTextures; a white texture if the material has no albedo
     uint Padding0;
     uint Padding1;
@@ -17,6 +25,7 @@ struct PerInstanceData
 
 RaytracingAccelerationStructure RTScene : register(RT_SCENE);
 StructuredBuffer<PerInstanceData> PerInstanceDataBuffer : register(RT_PER_INSTANCE_DATA);
+StructuredBuffer<RTMaterialData> RTMaterials : register(RT_MATERIALS);
 
 ByteAddressBuffer VertexAndIndexBuffers[] : register(BINDLESS_BUFFERS);
 Texture2D BindlessTextures[] : register(BINDLESS_TEXTURES);
@@ -64,7 +73,7 @@ float3 GetHitAlbedo(uint instanceIndex, uint primitiveIndex, float2 barycentrics
         return float3(1, 1, 1);
 
     float2 uv = GetHitUV(instanceIndex, primitiveIndex, barycentrics);
-    uint albedoTextureId = PerInstanceDataBuffer[instanceIndex].AlbedoTextureId;
+    uint albedoTextureId = RTMaterials[PerInstanceDataBuffer[instanceIndex].RTMaterialIndex].AlbedoTextureId;
     return BindlessTextures[NonUniformResourceIndex(albedoTextureId)].SampleLevel(RTBilinearSampler, uv, mipLevel).rgb;
 }
 

@@ -14,11 +14,13 @@
 #include "texture/texture.h"
 #include "texture/texture_view.h"
 
+#include <algorithm>
+
 namespace RaytracingSceneLocal
 {
 	const std::string k_AlbedoTextureName = "_Albedo";
 
-	const TextureView* GetAlbedoTextureView(const std::shared_ptr<Material>& material)
+	const TextureView* GetAlbedoTextureView(const Material* material)
 	{
 		if (!material || !material->GetShader())
 			return nullptr;
@@ -39,7 +41,8 @@ namespace RaytracingSceneLocal
 
 RaytracingScene::RaytracingScene() :
 	m_RecreateBLASes(false),
-	m_BLASesPerFrameLimit(10)
+	m_BLASesPerFrameLimit(10),
+	m_RTMaterialsDirty(true)
 {
 	DeveloperConsole::AddCommand(L"Raytracing.Debug.RecreateBLASes", &m_RecreateBLASes);
 	DeveloperConsole::AddCommand(L"Raytracing.Debug.BLASPerFrameLimit", &m_BLASesPerFrameLimit);
@@ -53,6 +56,9 @@ RaytracingScene::RaytracingScene() :
 	GraphicsBackendTextureViewDescriptor whiteTextureViewDescriptor{};
 	whiteTextureViewDescriptor.Format = whiteTexture->GetTextureDescriptor().Format;
 	m_WhiteTextureView = std::make_shared<TextureView>(whiteTexture, whiteTextureViewDescriptor, "RT_WhiteTextureView");
+
+	m_RTMaterials.emplace_back();
+	UpdateRTMaterialData(nullptr, k_DefaultRTMaterialIndex, true);
 }
 
 RaytracingScene::~RaytracingScene()
@@ -68,6 +74,8 @@ void RaytracingScene::Prepare(RenderData& renderData)
 	m_PendingBLASes.clear();
 	m_TLASInstances.clear();
 	m_PerInstanceData.clear();
+
+	RemoveExpiredRTMaterials();
 
     for (const std::shared_ptr<Renderer>& renderer : renderData.Renderers)
 	{
@@ -111,10 +119,7 @@ void RaytracingScene::Prepare(RenderData& renderData)
 			if (mesh->GetVertexAttributes().TryGetAttribute(VertexAttributeSemantic::TEXCOORD, vertexAttributeDescriptor))
 				data.UVOffset = vertexAttributeDescriptor.Offset;
 
-			const TextureView* albedoTextureView = RaytracingSceneLocal::GetAlbedoTextureView(renderer->GetMaterial());
-			if (!albedoTextureView)
-				albedoTextureView = m_WhiteTextureView.get();
-			data.AlbedoTextureId = albedoTextureView->GetBackendTextureView().BindlessIndex;
+			data.RTMaterialIndex = GetRTMaterialIndex(renderer->GetMaterial());
 
 			m_PerInstanceData.push_back(data);
 		}
@@ -169,6 +174,8 @@ void RaytracingScene::Update(RenderData& renderData)
 
 			GraphicsBackend::Current()->SetBufferData(m_PerInstanceDataBuffer->GetBackendBuffer(), 0, perInstanceDataRequiredSize, m_PerInstanceData.data());
 		}
+
+		UploadRTMaterials();
 	}
 	GraphicsBackend::Current()->EndComputePass();
 }
@@ -179,5 +186,105 @@ void RaytracingScene::BindResources() const
 		GraphicsBackend::Current()->BindTLAS(m_TLAS, GlobalConstants::TLASIndex::RT_SCENE);
 	if (m_PerInstanceDataBuffer)
 		GraphicsBackend::Current()->BindBuffer(m_PerInstanceDataBufferView->GetBackendBufferView(), GlobalConstants::BufferIndex::RT_PER_INSTANCE_DATA);
+	if (m_RTMaterialsBuffer)
+		GraphicsBackend::Current()->BindBuffer(m_RTMaterialsBufferView->GetBackendBufferView(), GlobalConstants::BufferIndex::RT_MATERIALS);
 	GraphicsBackend::Current()->BindSampler(m_BilinearSampler, GlobalConstants::SamplerIndex::RT_BILINEAR);
+}
+
+uint32_t RaytracingScene::GetRTMaterialIndex(const std::shared_ptr<Material>& material)
+{
+	if (!material)
+		return k_DefaultRTMaterialIndex;
+
+	auto it = m_RTMaterialEntries.find(material.get());
+	if (it != m_RTMaterialEntries.end() && it->second.Material.lock() == material)
+	{
+		RTMaterialEntry& entry = it->second;
+		if (entry.TexturesVersion != material->GetTexturesVersion())
+		{
+			entry.TexturesVersion = material->GetTexturesVersion();
+			UpdateRTMaterialData(material.get(), entry.Index, false);
+		}
+		return entry.Index;
+	}
+
+	// New material, or a new one allocated at the address of a destroyed one: then reuse its slot
+	uint32_t index;
+	if (it != m_RTMaterialEntries.end())
+		index = it->second.Index;
+	else if (!m_FreeRTMaterialIndices.empty())
+	{
+		index = m_FreeRTMaterialIndices.back();
+		m_FreeRTMaterialIndices.pop_back();
+	}
+	else
+	{
+		index = static_cast<uint32_t>(m_RTMaterials.size());
+		m_RTMaterials.emplace_back();
+	}
+
+	RTMaterialEntry& entry = m_RTMaterialEntries[material.get()];
+	entry.Material = material;
+	entry.Index = index;
+	entry.TexturesVersion = material->GetTexturesVersion();
+
+	UpdateRTMaterialData(material.get(), index, true);
+	return index;
+}
+
+void RaytracingScene::UpdateRTMaterialData(const Material* material, uint32_t index, bool forceUpload)
+{
+	const TextureView* albedoTextureView = RaytracingSceneLocal::GetAlbedoTextureView(material);
+	if (!albedoTextureView)
+		albedoTextureView = m_WhiteTextureView.get();
+
+	const uint32_t albedoTextureId = albedoTextureView->GetBackendTextureView().BindlessIndex;
+
+	RTMaterialData& data = m_RTMaterials[index];
+	if (forceUpload || data.AlbedoTextureId != albedoTextureId)
+	{
+		data.AlbedoTextureId = albedoTextureId;
+		m_RTMaterialsDirty = true;
+	}
+}
+
+void RaytracingScene::RemoveExpiredRTMaterials()
+{
+	for (auto it = m_RTMaterialEntries.begin(); it != m_RTMaterialEntries.end();)
+	{
+		if (it->second.Material.expired())
+		{
+			m_FreeRTMaterialIndices.push_back(it->second.Index);
+			it = m_RTMaterialEntries.erase(it);
+		}
+		else
+			++it;
+	}
+}
+
+void RaytracingScene::UploadRTMaterials()
+{
+	const uint32_t requiredSize = sizeof(RTMaterialData) * m_RTMaterials.size();
+	if (!m_RTMaterialsBuffer || m_RTMaterialsBuffer->GetSize() < requiredSize)
+	{
+		// Grow with headroom, materials are added a few at a time while the scene loads
+		const uint32_t currentCapacity = m_RTMaterialsBuffer ? static_cast<uint32_t>(m_RTMaterialsBuffer->GetSize() / sizeof(RTMaterialData)) : 32;
+		const uint32_t capacity = std::max(static_cast<uint32_t>(m_RTMaterials.size()), currentCapacity * 2);
+
+		GraphicsBackendBufferDescriptor bufferDescriptor{};
+		bufferDescriptor.Size = capacity * sizeof(RTMaterialData);
+		bufferDescriptor.AllowCPUWrites = true;
+		m_RTMaterialsBuffer = std::make_shared<GraphicsBuffer>(bufferDescriptor, "RT_Scene_Materials", nullptr);
+
+		GraphicsBackendBufferViewDescriptor bufferViewDescriptor = GraphicsBackendBufferViewDescriptor::Structured(capacity, sizeof(RTMaterialData), 0, false);
+		m_RTMaterialsBufferView = std::make_shared<GraphicsBufferView>(m_RTMaterialsBuffer, bufferViewDescriptor, "RT_Scene_MaterialsView");
+
+		m_RTMaterialsDirty = true;
+	}
+
+	if (!m_RTMaterialsDirty)
+		return;
+
+	GraphicsBackend::Current()->SetBufferData(m_RTMaterialsBuffer->GetBackendBuffer(), 0, requiredSize, m_RTMaterials.data());
+	m_RTMaterialsDirty = false;
 }

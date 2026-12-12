@@ -36,6 +36,7 @@
 #define TRANSFORM_MATRICES_DATA            t7, space1
 
 #define RT_SCENE                t0, space3
+#define RT_MATERIALS            t4, space1
 #define RT_PER_INSTANCE_DATA    t5, space1
 #define RT_BILINEAR_SAMPLER     s7
 

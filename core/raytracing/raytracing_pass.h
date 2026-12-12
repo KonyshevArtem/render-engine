@@ -29,6 +29,8 @@ private:
     std::shared_ptr<Shader> m_PrimaryRaysDebugShader;
     std::shared_ptr<GraphicsBuffer> m_PrimaryRaysDebugDataBuffer;
     bool m_PrimaryRaysDebugEnabled;
+    bool m_PrimaryRaysDebugInstancesEnabled;
+    bool m_PrimaryRaysDebugUVEnabled;
 
     TextureResources m_RaytracedShadowsTarget;
     std::shared_ptr<Shader> m_RaytracedShadowsShaders[2];

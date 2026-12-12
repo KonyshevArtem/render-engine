@@ -37,7 +37,10 @@
 
 #define RT_SCENE                t0, space3
 #define RT_PER_INSTANCE_DATA    t5, space1
+#define RT_BILINEAR_SAMPLER     s7
 
-#define BINDLESS_RESOURCES t0, space2
+// Both point at the same descriptors; index with BindlessIndex of a buffer or texture view
+#define BINDLESS_BUFFERS   t0, space2
+#define BINDLESS_TEXTURES  t0, space4
 
 #endif //GLOBAL_DEFINES_H

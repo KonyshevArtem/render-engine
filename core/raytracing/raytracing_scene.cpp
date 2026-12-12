@@ -8,6 +8,34 @@
 #include "types/graphics_backend_blas_descriptor.h"
 #include "types/graphics_backend_buffer_descriptor.h"
 #include "types/graphics_backend_raytracing_instance_descriptor.h"
+#include "types/graphics_backend_sampler_descriptor.h"
+#include "material/material.h"
+#include "shader/shader.h"
+#include "texture/texture.h"
+#include "texture/texture_view.h"
+
+namespace RaytracingSceneLocal
+{
+	const std::string k_AlbedoTextureName = "_Albedo";
+
+	const TextureView* GetAlbedoTextureView(const std::shared_ptr<Material>& material)
+	{
+		if (!material || !material->GetShader())
+			return nullptr;
+
+		const std::unordered_map<std::string, GraphicsBackendTextureInfo>& shaderTextures = material->GetShader()->GetTextures();
+		const auto shaderTextureIt = shaderTextures.find(k_AlbedoTextureName);
+		if (shaderTextureIt == shaderTextures.end())
+			return nullptr;
+
+		const std::unordered_map<uint32_t, TextureResources>& materialTextures = material->GetTextures();
+		const auto materialTextureIt = materialTextures.find(shaderTextureIt->second.Binding);
+		if (materialTextureIt == materialTextures.end())
+			return nullptr;
+
+		return materialTextureIt->second.View.get();
+	}
+}
 
 RaytracingScene::RaytracingScene() :
 	m_RecreateBLASes(false),
@@ -15,6 +43,21 @@ RaytracingScene::RaytracingScene() :
 {
 	DeveloperConsole::AddCommand(L"Raytracing.Debug.RecreateBLASes", &m_RecreateBLASes);
 	DeveloperConsole::AddCommand(L"Raytracing.Debug.BLASPerFrameLimit", &m_BLASesPerFrameLimit);
+
+	GraphicsBackendSamplerDescriptor samplerDescriptor{};
+	samplerDescriptor.FilteringMode = TextureFilteringMode::LINEAR;
+	samplerDescriptor.WrapMode = TextureWrapMode::REPEAT;
+	m_BilinearSampler = GraphicsBackend::Current()->CreateSampler(samplerDescriptor, "RT_BilinearSampler");
+
+	const std::shared_ptr<Texture> whiteTexture = Texture::White();
+	GraphicsBackendTextureViewDescriptor whiteTextureViewDescriptor{};
+	whiteTextureViewDescriptor.Format = whiteTexture->GetTextureDescriptor().Format;
+	m_WhiteTextureView = std::make_shared<TextureView>(whiteTexture, whiteTextureViewDescriptor, "RT_WhiteTextureView");
+}
+
+RaytracingScene::~RaytracingScene()
+{
+	GraphicsBackend::Current()->DeleteSampler(m_BilinearSampler);
 }
 
 
@@ -62,9 +105,16 @@ void RaytracingScene::Prepare(RenderData& renderData)
 			data.VerticesBufferIndex = mesh->GetVertexBufferView().BindlessIndex;
 			data.IndicesBufferIndex = mesh->GetIndexBufferView().BindlessIndex;
 
-			GraphicsBackendVertexAttributeDescriptor vertexAttributeDescriptor;
+			GraphicsBackendVertexAttributeDescriptor vertexAttributeDescriptor{};
 			if (mesh->GetVertexAttributes().TryGetAttribute(VertexAttributeSemantic::POSITION, vertexAttributeDescriptor))
 				data.VertexStride = vertexAttributeDescriptor.Stride;
+			if (mesh->GetVertexAttributes().TryGetAttribute(VertexAttributeSemantic::TEXCOORD, vertexAttributeDescriptor))
+				data.UVOffset = vertexAttributeDescriptor.Offset;
+
+			const TextureView* albedoTextureView = RaytracingSceneLocal::GetAlbedoTextureView(renderer->GetMaterial());
+			if (!albedoTextureView)
+				albedoTextureView = m_WhiteTextureView.get();
+			data.AlbedoTextureId = albedoTextureView->GetBackendTextureView().BindlessIndex;
 
 			m_PerInstanceData.push_back(data);
 		}
@@ -129,4 +179,5 @@ void RaytracingScene::BindResources() const
 		GraphicsBackend::Current()->BindTLAS(m_TLAS, GlobalConstants::TLASIndex::RT_SCENE);
 	if (m_PerInstanceDataBuffer)
 		GraphicsBackend::Current()->BindBuffer(m_PerInstanceDataBufferView->GetBackendBufferView(), GlobalConstants::BufferIndex::RT_PER_INSTANCE_DATA);
+	GraphicsBackend::Current()->BindSampler(m_BilinearSampler, GlobalConstants::SamplerIndex::RT_BILINEAR);
 }

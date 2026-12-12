@@ -18,6 +18,8 @@
 
 RaytracingPass::RaytracingPass(const std::shared_ptr<RaytracingScene>& rtScene) :
 	m_PrimaryRaysDebugEnabled(false),
+	m_PrimaryRaysDebugInstancesEnabled(false),
+	m_PrimaryRaysDebugUVEnabled(false),
 	m_RaytracedShadowsEnabled(true),
 	m_RaytracedSoftShadowsEnabled(true),
 	m_RaytracingScene(rtScene),
@@ -29,6 +31,8 @@ RaytracingPass::RaytracingPass(const std::shared_ptr<RaytracingScene>& rtScene) 
 	m_FileWatcher.AddFile("core_resources/shaders/raytracing/raytracing_common.h");
 
 	DeveloperConsole::AddCommand(L"Raytracing.Debug.PrimaryRays", &m_PrimaryRaysDebugEnabled);
+	DeveloperConsole::AddCommand(L"Raytracing.Debug.PrimaryRays.Instances", &m_PrimaryRaysDebugInstancesEnabled);
+	DeveloperConsole::AddCommand(L"Raytracing.Debug.PrimaryRays.UV", &m_PrimaryRaysDebugUVEnabled);
 	DeveloperConsole::AddCommand(L"Raytracing.Shadows.Enabled", &m_RaytracedShadowsEnabled);
 	DeveloperConsole::AddCommand(L"Raytracing.Shadows.Soft", &m_RaytracedSoftShadowsEnabled);
 	DeveloperConsole::AddCommand(L"Raytracing.Shadows.Samples", &m_RaytracedShadowsSamplesCount);
@@ -153,7 +157,7 @@ void RaytracingPass::ExecuteRaytracedShadows(const RenderData& renderData)
 
 void RaytracingPass::ExecutePrimaryRaysDebug(const RenderData& renderData)
 {
-	if (!m_PrimaryRaysDebugEnabled)
+	if (!m_PrimaryRaysDebugEnabled && !m_PrimaryRaysDebugInstancesEnabled && !m_PrimaryRaysDebugUVEnabled)
 		return;
 
 	Profiler::Marker _("RaytracingPass::ExecutePrimaryRaysDebug");
@@ -176,10 +180,26 @@ void RaytracingPass::ExecutePrimaryRaysDebug(const RenderData& renderData)
 		struct
 		{
 			Vector2UI TargetSize;
-			Vector2 Padding0;
+			uint32_t Mode;
+			float Padding0;
 		} constants;
 
 		constants.TargetSize = Vector2UI(renderData.CameraColorTarget.Texture->GetWidth(), renderData.CameraColorTarget.Texture->GetHeight());
+
+		// Keep in sync with PRIMARY_RAYS_DEBUG_MODE_* in primary_rays_debug.hlsl
+		enum PrimaryRaysDebugMode : uint32_t
+		{
+			ALBEDO = 0,
+			INSTANCES = 1,
+			UV = 2,
+		};
+
+		if (m_PrimaryRaysDebugUVEnabled)
+			constants.Mode = UV;
+		else if (m_PrimaryRaysDebugInstancesEnabled)
+			constants.Mode = INSTANCES;
+		else
+			constants.Mode = ALBEDO;
 
 		if (!m_PrimaryRaysDebugDataBuffer)
 		{

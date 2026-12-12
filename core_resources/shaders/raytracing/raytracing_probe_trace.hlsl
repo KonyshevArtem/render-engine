@@ -43,9 +43,12 @@ void computeMain(uint3 dtid : SV_DispatchThreadID)
         if (query.CommittedTriangleFrontFace())
         {
             float3 hitPos = ray.Origin + ray.Direction * query.CommittedRayT();
-            float3 hitNormal = GetHitWorldNormal(query.CommittedInstanceIndex(), query.CommittedPrimitiveIndex(), query.CommittedWorldToObject3x4());
+            uint instanceIndex = query.CommittedInstanceIndex();
+            uint primitiveIndex = query.CommittedPrimitiveIndex();
+            float3 hitNormal = GetHitWorldNormal(instanceIndex, primitiveIndex, query.CommittedWorldToObject3x4());
+            float3 albedo = GetHitAlbedo(instanceIndex, primitiveIndex, query.CommittedTriangleBarycentrics(), 4);
 
-            light = getLightPBR(hitPos, hitNormal, float3(0.9, 0.9, 0.9), 1, 0, probeWorldPos);
+            light = getLightPBR(hitPos, hitNormal, albedo, 1, 0, probeWorldPos);
             distance = min(maxDistance, query.CommittedRayT());
         }
         else

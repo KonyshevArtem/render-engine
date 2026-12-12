@@ -43,6 +43,11 @@ namespace GlobalConstants
     {
         RT_SCENE = 0,
     };
+
+    enum SamplerIndex
+    {
+        RT_BILINEAR = 7,
+    };
 }
 
 #endif //RENDER_ENGINE_GLOBAL_CONSTANTS_H

@@ -6,8 +6,14 @@
 cbuffer Data : register(b0)
 {
     uint2 TargetSize;
-    float2 Padding0;
+    uint Mode;
+    float Padding0;
 };
+
+// Keep in sync with RaytracingPass::ExecutePrimaryRaysDebug
+#define PRIMARY_RAYS_DEBUG_MODE_ALBEDO      0
+#define PRIMARY_RAYS_DEBUG_MODE_INSTANCES   1
+#define PRIMARY_RAYS_DEBUG_MODE_UV          2
 
 float3 GetPixelWorldDirection(float2 pixelCoord)
 {
@@ -60,10 +66,27 @@ float4 fragmentMain(float4 pixelCoord : SV_Position) : SV_Target
 
     if (query.CommittedStatus() == COMMITTED_TRIANGLE_HIT)
     {
+        uint instanceIndex = query.CommittedInstanceIndex();
+        uint primitiveIndex = query.CommittedPrimitiveIndex();
+        float2 barycentrics = query.CommittedTriangleBarycentrics();
+
+        if (Mode == PRIMARY_RAYS_DEBUG_MODE_UV)
+        {
+            if (!HasUV(instanceIndex))
+                return float4(1, 0, 1, 1);
+
+            float2 uv = GetHitUV(instanceIndex, primitiveIndex, barycentrics);
+            return float4(frac(uv), 0, 1);
+        }
+
+        float3 albedo = Mode == PRIMARY_RAYS_DEBUG_MODE_INSTANCES
+            ? colors[query.CommittedInstanceID() % 6].xyz
+            : GetHitAlbedo(instanceIndex, primitiveIndex, barycentrics, 0);
+
         float3 worldPos = ray.Origin + ray.Direction * query.CommittedRayT();
-        float3 worldNormal = GetHitWorldNormal(query.CommittedInstanceIndex(), query.CommittedPrimitiveIndex(), query.CommittedWorldToObject3x4());
-        
-        float3 light = getLightPBR(worldPos, worldNormal, colors[query.CommittedInstanceID() % 6].xyz, 1, 0, _CameraPosWS);
+        float3 worldNormal = GetHitWorldNormal(instanceIndex, primitiveIndex, query.CommittedWorldToObject3x4());
+
+        float3 light = getLightPBR(worldPos, worldNormal, albedo, 1, 0, _CameraPosWS);
         return float4(light, 1);
     }
     

@@ -6,14 +6,16 @@
 #include "types/graphics_backend_raytracing_instance_descriptor.h"
 #include "graphics_buffer/graphics_buffer.h"
 #include "graphics_buffer/graphics_buffer_view.h"
+#include "types/graphics_backend_sampler.h"
 
 class Mesh;
+class TextureView;
 
 class RaytracingScene
 {
 public:
 	RaytracingScene();
-	~RaytracingScene() = default;
+	~RaytracingScene();
 
 	void Prepare(RenderData& renderData);
 	void Update(RenderData& renderData);
@@ -26,8 +28,13 @@ private:
 		uint32_t VerticesBufferIndex;
 		uint32_t IndicesBufferIndex;
 		uint32_t VertexStride;
-		float Padding0;
+		uint32_t UVOffset;
+		uint32_t AlbedoTextureId;
+		uint32_t Padding0;
+		uint32_t Padding1;
+		uint32_t Padding2;
 	};
+	static_assert(sizeof(PerInstanceData) % 16 == 0, "PerInstanceData must be a multiple of 16 bytes");
 
 	bool m_RecreateBLASes;
     int m_BLASesPerFrameLimit;
@@ -40,6 +47,8 @@ private:
 	std::shared_ptr<GraphicsBufferView> m_PerInstanceDataBufferView;
 
 	GraphicsBackendTLAS m_TLAS;
+	GraphicsBackendSampler m_BilinearSampler;
+	std::shared_ptr<TextureView> m_WhiteTextureView;
 };
 
 #endif // RENDER_ENGINE_RAYTRACING_SCENE_H

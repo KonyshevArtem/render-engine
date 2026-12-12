@@ -815,8 +815,11 @@ namespace DX12Local
         CD3DX12_DESCRIPTOR_RANGE1 samplersRange;
         samplersRange.Init(D3D12_DESCRIPTOR_RANGE_TYPE_SAMPLER, k_MaxResourcesPerDraw, 0, 0, D3D12_DESCRIPTOR_RANGE_FLAG_DESCRIPTORS_VOLATILE);
 
-        CD3DX12_DESCRIPTOR_RANGE1 bindlessResourcesRange;
-        bindlessResourcesRange.Init(D3D12_DESCRIPTOR_RANGE_TYPE_SRV, UINT_MAX, 0, 2, D3D12_DESCRIPTOR_RANGE_FLAG_DESCRIPTORS_VOLATILE); // bindless textures
+        // Bindless buffers and textures share one region of the heap: every range starts at offset 0 and is told apart by register space
+        constexpr int bindlessRangesCount = 2;
+        CD3DX12_DESCRIPTOR_RANGE1 bindlessRanges[bindlessRangesCount];
+        bindlessRanges[0].Init(D3D12_DESCRIPTOR_RANGE_TYPE_SRV, UINT_MAX, 0, 2, D3D12_DESCRIPTOR_RANGE_FLAG_DESCRIPTORS_VOLATILE, 0); // bindless buffers
+        bindlessRanges[1].Init(D3D12_DESCRIPTOR_RANGE_TYPE_SRV, UINT_MAX, 0, 4, D3D12_DESCRIPTOR_RANGE_FLAG_DESCRIPTORS_VOLATILE, 0); // bindless textures
 
         CD3DX12_ROOT_PARAMETER1 resourceParameter{};
         resourceParameter.InitAsDescriptorTable(resourceRangesCount, &resourceRanges[0], D3D12_SHADER_VISIBILITY_ALL);
@@ -827,7 +830,7 @@ namespace DX12Local
         rootParameters[1] = samplersParameter;
 
 		CD3DX12_ROOT_PARAMETER1 bindlessResourcesParameter{};
-        bindlessResourcesParameter.InitAsDescriptorTable(1, &bindlessResourcesRange, D3D12_SHADER_VISIBILITY_ALL);
+        bindlessResourcesParameter.InitAsDescriptorTable(bindlessRangesCount, &bindlessRanges[0], D3D12_SHADER_VISIBILITY_ALL);
 		rootParameters[2] = bindlessResourcesParameter;
 
         D3D12_VERSIONED_ROOT_SIGNATURE_DESC rootSignatureDesc{};
@@ -1237,6 +1240,7 @@ GraphicsBackendTextureView GraphicsBackendDX12::CreateTextureView(const Graphics
         }
 
         DX12Local::s_Device->CreateShaderResourceView(resourceData->Resource, &srvDesc, resourceViewData->DescriptorHandle);
+        DX12Local::s_BoundResourceDescriptorHeap.CopyBindlessDescriptors(DX12Local::s_AllocatedResourcesDescriptorHeap, resourceViewData->DescriptorIndex, resourceViewData->DescriptorIndex, 1);
     }
 
     GraphicsBackendTextureView textureView{};

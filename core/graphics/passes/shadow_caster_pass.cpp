@@ -248,6 +248,8 @@ void ShadowCasterPass::Execute(const RenderData& renderData)
 
     TextureViewer::RegisterTexture(m_DirectionLightShadowMap.View, "Shadows/DirectionalShadowMap");
     TextureViewer::RegisterTexture(m_PunctualLightShadowAtlas.View, "Shadows/PunctualLightShadowAtlas");
+
+    BindShadowMaps();
 }
 
 void ShadowCasterPass::BindShadowMaps() const

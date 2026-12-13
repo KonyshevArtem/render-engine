@@ -34,6 +34,7 @@ struct RenderData
 	TextureResources GBuffers[2];
     TextureResources CameraColorTarget;
     TextureResources CameraDepthTarget;
+    TextureResources PrevCameraDepthTarget;
 
     TextureResources RaytracedShadowsTarget;
     bool RaytracedShadowsEnabled;

@@ -16,7 +16,8 @@ public:
 
 private:
 	TextureResources m_GBuffers[2];
-	TextureResources m_CameraDepthTarget;
+	TextureResources m_CameraDepthTargets[2];
+	uint32_t m_CameraDepthIndex = 0;
 
 	RenderQueue m_RenderQueue;
 };

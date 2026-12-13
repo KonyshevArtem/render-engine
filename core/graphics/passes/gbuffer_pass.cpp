@@ -34,7 +34,10 @@ void GBufferPass::Prepare(RenderData& renderData)
 		}
 	}
 
-	if (!m_CameraDepthTarget.Texture || m_CameraDepthTarget.Texture->GetWidth() != width || m_CameraDepthTarget.Texture->GetHeight() != height)
+	m_CameraDepthIndex = 1 - m_CameraDepthIndex;
+
+	const TextureResources& cameraDepthTarget = m_CameraDepthTargets[m_CameraDepthIndex];
+	if (!cameraDepthTarget.Texture || cameraDepthTarget.Texture->GetWidth() != width || cameraDepthTarget.Texture->GetHeight() != height)
 	{
 		const TextureInternalFormat depthFormat = GraphicsBackend::Current()->GetName() == GraphicsBackendName::METAL ? TextureInternalFormat::DEPTH_32_STENCIL_8 : TextureInternalFormat::DEPTH_24_STENCIL_8;
 
@@ -49,13 +52,17 @@ void GBufferPass::Prepare(RenderData& renderData)
 		GraphicsBackendTextureViewDescriptor viewDescriptor{};
 		viewDescriptor.Format = depthFormat;
 
-		m_CameraDepthTarget.Texture = std::make_shared<Texture>(descriptor, "CameraDepthRT");
-		m_CameraDepthTarget.View = std::make_shared<TextureView>(m_CameraDepthTarget.Texture, viewDescriptor, "CameraDepthRT_View");
+		for (int i = 0; i < 2; i++)
+		{
+			m_CameraDepthTargets[i].Texture = std::make_shared<Texture>(descriptor, "CameraDepthRT_" + std::to_string(i));
+			m_CameraDepthTargets[i].View = std::make_shared<TextureView>(m_CameraDepthTargets[i].Texture, viewDescriptor, "CameraDepthRT_View_" + std::to_string(i));
+		}
 	}
 
 	for (int i = 0; i < 2; i++)
 		renderData.GBuffers[i] = m_GBuffers[i];
-	renderData.CameraDepthTarget = m_CameraDepthTarget;
+	renderData.CameraDepthTarget = m_CameraDepthTargets[m_CameraDepthIndex];
+	renderData.PrevCameraDepthTarget = m_CameraDepthTargets[1 - m_CameraDepthIndex];
 
 	RenderSettings renderSettings{};
 	renderSettings.Sorting = DrawCallSortMode::MATERIAL;
@@ -91,4 +98,5 @@ void GBufferPass::Execute(const RenderData& renderData)
 	for (int i = 0; i < 2; ++i)
 		TextureViewer::RegisterTexture(renderData.GBuffers[i].View, "GBuffer/" + std::to_string(i));
 	TextureViewer::RegisterTexture(renderData.CameraDepthTarget.View, "GBuffer/Depth");
+	TextureViewer::RegisterTexture(renderData.PrevCameraDepthTarget.View, "GBuffer/PrevDepth");
 }

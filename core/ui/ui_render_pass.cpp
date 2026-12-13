@@ -14,6 +14,7 @@
 #include "editor/profiler/profiler.h"
 #include "graphics/render_data.h"
 #include "types/graphics_backend_render_target_descriptor.h"
+#include "types/graphics_backend_texture_descriptor.h"
 #include "resources/resources.h"
 
 namespace UIRenderPass_Local
@@ -50,6 +51,22 @@ void UIRenderPass::Prepare(RenderData& renderData)
 
     const int width = renderData.Viewport.x;
     const int height = renderData.Viewport.y;
+
+    if (!m_StencilTarget.Texture || m_StencilTarget.Texture->GetWidth() != width || m_StencilTarget.Texture->GetHeight() != height)
+    {
+        const TextureInternalFormat format = GraphicsBackend::Current()->GetName() == GraphicsBackendName::METAL ? TextureInternalFormat::DEPTH_32_STENCIL_8 : TextureInternalFormat::DEPTH_24_STENCIL_8;
+
+        GraphicsBackendTextureDescriptor descriptor{};
+        descriptor.Type = TextureType::TEXTURE_2D;
+        descriptor.Format = format;
+        descriptor.Width = width;
+        descriptor.Height = height;
+        descriptor.Linear = true;
+        descriptor.RenderTarget = true;
+
+        m_StencilTarget.Texture = std::make_shared<Texture>(descriptor, "UIStencilRT");
+    }
+
     for (UIElement* element : UIManager::GetElements())
     {
         if (UIText* text = dynamic_cast<UIText*>(element))
@@ -77,7 +94,7 @@ void UIRenderPass::Execute(const RenderData& renderData)
     const std::shared_ptr<Mesh> quadMesh = Mesh::GetQuadMesh();
 
     const GraphicsBackendRenderTargetDescriptor colorDescriptor{ .Attachment = FramebufferAttachment::COLOR_ATTACHMENT0, .Texture = renderData.PostProcessedTarget.Texture->GetBackendTexture(), .LoadAction = LoadAction::LOAD };
-    const GraphicsBackendRenderTargetDescriptor depthDescriptor{ .Attachment = FramebufferAttachment::DEPTH_STENCIL_ATTACHMENT, .Texture = renderData.CameraDepthTarget.Texture->GetBackendTexture(), .LoadAction = LoadAction::CLEAR };
+    const GraphicsBackendRenderTargetDescriptor depthDescriptor{ .Attachment = FramebufferAttachment::DEPTH_STENCIL_ATTACHMENT, .Texture = m_StencilTarget.Texture->GetBackendTexture(), .LoadAction = LoadAction::CLEAR, .StoreAction = StoreAction::DONT_CARE };
 
     GraphicsBackend::Current()->AttachRenderTarget(colorDescriptor);
     GraphicsBackend::Current()->AttachRenderTarget(depthDescriptor);

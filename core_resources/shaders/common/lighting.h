@@ -83,12 +83,21 @@ float3 unpackNormal(float2 normalTS, float3 normalWS, float3 tangentWS)
     normalWS = normalize(normalWS);
     tangentWS = normalize(tangentWS);
     // Gramm-Schmidt process to ensure that tangent and normal are still orthogonal after interpolation
-    tangentWS = normalize(tangentWS - dot(tangentWS, normalWS) * normalWS);
+    tangentWS = tangentWS - dot(tangentWS, normalWS) * normalWS;
+
+    // A zero (missing) tangent, or one parallel to the normal, leaves no tangent frame: keep the
+    // vertex normal instead of producing NaN. Written so that NaN also takes this branch
+    float tangentLengthSq = dot(tangentWS, tangentWS);
+    if (!(tangentLengthSq > 1e-6))
+        return normalWS;
+
+    tangentWS *= rsqrt(tangentLengthSq);
     float3 bitangentWS = cross(normalWS, tangentWS);
 
     normalTS = normalTS * 2.0 - 1.0;
     float3 normal = float3(normalTS.xy, 0);
-    normal.z = sqrt(1 - normalTS.x * normalTS.x - normalTS.y * normalTS.y);
+    // Compressed texels can decode slightly outside the unit circle, which would make the sqrt NaN
+    normal.z = sqrt(saturate(1 - dot(normalTS, normalTS)));
     normal = normalize(normal);
 
     float3x3 TBN = float3x3(tangentWS.x, bitangentWS.x, normalWS.x,

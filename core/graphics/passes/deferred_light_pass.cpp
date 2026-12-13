@@ -8,9 +8,10 @@
 #include "resources/resources.h"
 #include "graphics/graphics.h"
 
-DeferredLightPass::DeferredLightPass(std::shared_ptr<RaytracingProbes> raytracingProbes, std::shared_ptr<ShadowCasterPass> shadowCasterPass) :
+DeferredLightPass::DeferredLightPass(std::shared_ptr<RaytracingProbes> raytracingProbes, std::shared_ptr<RaytracingReflections> raytracingReflections, std::shared_ptr<ShadowCasterPass> shadowCasterPass) :
+	m_ShadowCasterPass(std::move(shadowCasterPass)),
 	m_RaytracingProbes(std::move(raytracingProbes)),
-	m_ShadowCasterPass(std::move(shadowCasterPass))
+	m_RaytracingReflections(std::move(raytracingReflections))
 {
 	LoadShaders(false);
 
@@ -52,7 +53,9 @@ void DeferredLightPass::Execute(const RenderData& renderData)
 {
 	Profiler::Marker marker("DeferredLightPass::Execute");
 
-    const std::shared_ptr<Shader> shader = m_LightShader;
+    // The reflections pass has already run, so this binds its texture before picking the shader that reads it
+    const bool hasRaytracedReflections = m_RaytracingReflections && m_RaytracingReflections->BindResources();
+    const std::shared_ptr<Shader> shader = hasRaytracedReflections ? m_RaytracedReflectionsLightShader : m_LightShader;
     if (!shader || !shader->IsValid())
         return;
 
@@ -107,4 +110,5 @@ void DeferredLightPass::Execute(const RenderData& renderData)
 void DeferredLightPass::LoadShaders(bool reload)
 {
     m_LightShader = Resources::LoadShader("core_resources/shaders/deferred_light", { "_REFLECTION", "_RECEIVE_SHADOWS", "DEFERRED_LIGHTING"}, reload);
+    m_RaytracedReflectionsLightShader = Resources::LoadShader("core_resources/shaders/deferred_light", { "_REFLECTION", "_RECEIVE_SHADOWS", "DEFERRED_LIGHTING", "RAYTRACED_REFLECTIONS"}, reload);
 }

@@ -20,6 +20,7 @@ namespace GlobalConstants
         PUNCTUAL_LIGHT_SHADOW_ATLAS = 6,
         PROBE_DISTANCES = 7,
         PROBE_BLUE_NOISE = 8,
+        RT_REFLECTIONS = 9,
 
         RT_SHADOW_MASK = DIRECTIONAL_SHADOW_MAP,
     };
@@ -47,6 +48,7 @@ namespace GlobalConstants
 
     enum SamplerIndex
     {
+        RT_REFLECTIONS_SAMPLER = 0,
         RT_BILINEAR = 7,
     };
 }

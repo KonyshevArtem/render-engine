@@ -1,0 +1,26 @@
+{
+  "Shader": {
+    "Path": "core_resources/shaders/standard",
+    "Keywords": [
+      "_REFLECTION",
+      "_RECEIVE_SHADOWS"
+    ]
+  },
+  "Textures": [
+    {
+      "Name": "_Albedo",
+      "Type": "2D",
+      "Path": "core_resources/textures/reflections_demo/green"
+    }
+  ],
+  "Floats": [
+    {
+      "Name": "_Roughness",
+      "Value": 0.6
+    },
+    {
+      "Name": "_Metallness",
+      "Value": 0
+    }
+  ]
+}

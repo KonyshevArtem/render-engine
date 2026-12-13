@@ -157,6 +157,8 @@ add_library(
 	editor/texture_viewer/texture_viewer.cpp
 	raytracing/raytracing_probes.h
 	raytracing/raytracing_probes.cpp
+	raytracing/raytracing_reflections.h
+	raytracing/raytracing_reflections.cpp
 	texture/texture_view.h
 	texture/texture_view.cpp
 	texture/texture_resources.h)

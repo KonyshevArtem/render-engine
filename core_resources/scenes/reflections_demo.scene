@@ -1,0 +1,1753 @@
+{
+  "Settings": {
+    "Skybox": "core_resources/textures/skybox/skybox"
+  },
+  "GameObjects": [
+    {
+      "Name": "Camera",
+      "Position": {
+        "x": 0,
+        "y": 9,
+        "z": -24
+      },
+      "Rotation": {
+        "x": 0.191,
+        "y": 0,
+        "z": 0,
+        "w": 0.982
+      },
+      "Scale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      },
+      "Components": [
+        {
+          "Name": "Camera",
+          "Data": {
+            "Fov": 70,
+            "NearClip": 0.05,
+            "FarClip": 300,
+            "ShadowDistance": 100
+          }
+        },
+        {
+          "Name": "CameraFlyController",
+          "Data": {}
+        }
+      ]
+    },
+    {
+      "Name": "Directional Light",
+      "Position": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "Rotation": {
+        "x": 0.36,
+        "y": -0.28,
+        "z": 0.11,
+        "w": 0.88
+      },
+      "Scale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      },
+      "Components": [
+        {
+          "Name": "Light",
+          "Data": {
+            "Type": "DIRECTIONAL",
+            "Intensity": {
+              "x": 1,
+              "y": 1,
+              "z": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Mirror Plane 0 (roughness 0.0)",
+      "Position": {
+        "x": -10.5,
+        "y": 0,
+        "z": -5.25
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 4.5,
+        "y": 0.1,
+        "z": 4.5
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Cube",
+            "Material": "core_resources/materials/reflections_demo/mirror_0.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 0",
+      "Position": {
+        "x": -13.509,
+        "y": 1.046,
+        "z": -7.959
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.58,
+        "y": 0.58,
+        "z": 0.58
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_red.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 1",
+      "Position": {
+        "x": -13.381,
+        "y": 2.131,
+        "z": -5.515
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.664,
+        "y": 0.664,
+        "z": 0.664
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_orange.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 2",
+      "Position": {
+        "x": -13.34,
+        "y": 0.974,
+        "z": -2.708
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.465,
+        "y": 0.465,
+        "z": 0.465
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_yellow.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 3",
+      "Position": {
+        "x": -10.304,
+        "y": 1.433,
+        "z": -8.276
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.62,
+        "y": 0.62,
+        "z": 0.62
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_green.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 4",
+      "Position": {
+        "x": -10.231,
+        "y": 1.913,
+        "z": -5.204
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.701,
+        "y": 0.701,
+        "z": 0.701
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_cyan.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 5",
+      "Position": {
+        "x": -10.772,
+        "y": 1.807,
+        "z": -2.235
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.841,
+        "y": 0.841,
+        "z": 0.841
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_blue.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 6",
+      "Position": {
+        "x": -7.929,
+        "y": 2.685,
+        "z": -8.165
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.508,
+        "y": 0.508,
+        "z": 0.508
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_purple.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 7",
+      "Position": {
+        "x": -7.651,
+        "y": 1.679,
+        "z": -5.167
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.522,
+        "y": 0.522,
+        "z": 0.522
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_pink.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 8",
+      "Position": {
+        "x": -7.962,
+        "y": 1.443,
+        "z": -2.714
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.669,
+        "y": 0.669,
+        "z": 0.669
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_red.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Mirror Plane 1 (roughness 0.1)",
+      "Position": {
+        "x": 0.0,
+        "y": 0,
+        "z": -5.25
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 4.5,
+        "y": 0.1,
+        "z": 4.5
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Cube",
+            "Material": "core_resources/materials/reflections_demo/mirror_1.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 9",
+      "Position": {
+        "x": -2.843,
+        "y": 2.369,
+        "z": -8.162
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.722,
+        "y": 0.722,
+        "z": 0.722
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_orange.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 10",
+      "Position": {
+        "x": -2.92,
+        "y": 2.539,
+        "z": -5.073
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.631,
+        "y": 0.631,
+        "z": 0.631
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_yellow.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 11",
+      "Position": {
+        "x": -2.755,
+        "y": 2.86,
+        "z": -2.435
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.548,
+        "y": 0.548,
+        "z": 0.548
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_green.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 12",
+      "Position": {
+        "x": -0.127,
+        "y": 1.313,
+        "z": -7.762
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.742,
+        "y": 0.742,
+        "z": 0.742
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_cyan.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 13",
+      "Position": {
+        "x": 0.154,
+        "y": 2.042,
+        "z": -5.459
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.617,
+        "y": 0.617,
+        "z": 0.617
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_blue.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 14",
+      "Position": {
+        "x": 0.101,
+        "y": 2.084,
+        "z": -2.291
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.466,
+        "y": 0.466,
+        "z": 0.466
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_purple.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 15",
+      "Position": {
+        "x": 2.688,
+        "y": 2.467,
+        "z": -7.933
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.8,
+        "y": 0.8,
+        "z": 0.8
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_pink.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 16",
+      "Position": {
+        "x": 2.774,
+        "y": 3.155,
+        "z": -5.046
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.682,
+        "y": 0.682,
+        "z": 0.682
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_red.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 17",
+      "Position": {
+        "x": 2.898,
+        "y": 2.553,
+        "z": -2.714
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.64,
+        "y": 0.64,
+        "z": 0.64
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_orange.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Mirror Plane 2 (roughness 0.2)",
+      "Position": {
+        "x": 10.5,
+        "y": 0,
+        "z": -5.25
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 4.5,
+        "y": 0.1,
+        "z": 4.5
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Cube",
+            "Material": "core_resources/materials/reflections_demo/mirror_2.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 18",
+      "Position": {
+        "x": 7.996,
+        "y": 1.663,
+        "z": -7.857
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.709,
+        "y": 0.709,
+        "z": 0.709
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_yellow.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 19",
+      "Position": {
+        "x": 7.801,
+        "y": 1.966,
+        "z": -5.536
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.604,
+        "y": 0.604,
+        "z": 0.604
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_green.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 20",
+      "Position": {
+        "x": 7.47,
+        "y": 2.584,
+        "z": -2.715
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.517,
+        "y": 0.517,
+        "z": 0.517
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_cyan.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 21",
+      "Position": {
+        "x": 10.349,
+        "y": 2.806,
+        "z": -8.115
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.502,
+        "y": 0.502,
+        "z": 0.502
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_blue.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 22",
+      "Position": {
+        "x": 10.47,
+        "y": 2.814,
+        "z": -5.22
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.482,
+        "y": 0.482,
+        "z": 0.482
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_purple.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 23",
+      "Position": {
+        "x": 10.718,
+        "y": 2.033,
+        "z": -2.583
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.778,
+        "y": 0.778,
+        "z": 0.778
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_pink.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 24",
+      "Position": {
+        "x": 13.531,
+        "y": 1.241,
+        "z": -7.775
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.594,
+        "y": 0.594,
+        "z": 0.594
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_red.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 25",
+      "Position": {
+        "x": 13.139,
+        "y": 1.936,
+        "z": -5.41
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.52,
+        "y": 0.52,
+        "z": 0.52
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_orange.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 26",
+      "Position": {
+        "x": 13.158,
+        "y": 1.949,
+        "z": -2.748
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.686,
+        "y": 0.686,
+        "z": 0.686
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_yellow.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Mirror Plane 3 (roughness 0.35)",
+      "Position": {
+        "x": -10.5,
+        "y": 0,
+        "z": 5.25
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 4.5,
+        "y": 0.1,
+        "z": 4.5
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Cube",
+            "Material": "core_resources/materials/reflections_demo/mirror_3.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 27",
+      "Position": {
+        "x": -13.26,
+        "y": 2.486,
+        "z": 2.722
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.598,
+        "y": 0.598,
+        "z": 0.598
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_green.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 28",
+      "Position": {
+        "x": -13.229,
+        "y": 1.08,
+        "z": 5.356
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.656,
+        "y": 0.656,
+        "z": 0.656
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_cyan.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 29",
+      "Position": {
+        "x": -13.132,
+        "y": 2.945,
+        "z": 8.275
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.81,
+        "y": 0.81,
+        "z": 0.81
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_blue.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 30",
+      "Position": {
+        "x": -10.561,
+        "y": 2.366,
+        "z": 2.212
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.607,
+        "y": 0.607,
+        "z": 0.607
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_purple.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 31",
+      "Position": {
+        "x": -10.76,
+        "y": 1.148,
+        "z": 5.075
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.475,
+        "y": 0.475,
+        "z": 0.475
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_pink.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 32",
+      "Position": {
+        "x": -10.768,
+        "y": 1.234,
+        "z": 7.75
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.586,
+        "y": 0.586,
+        "z": 0.586
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_red.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 33",
+      "Position": {
+        "x": -7.782,
+        "y": 2.802,
+        "z": 2.165
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.491,
+        "y": 0.491,
+        "z": 0.491
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_orange.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 34",
+      "Position": {
+        "x": -7.911,
+        "y": 1.795,
+        "z": 5.101
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.696,
+        "y": 0.696,
+        "z": 0.696
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_yellow.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 35",
+      "Position": {
+        "x": -7.926,
+        "y": 3.18,
+        "z": 8.259
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.596,
+        "y": 0.596,
+        "z": 0.596
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_green.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Mirror Plane 4 (roughness 0.5)",
+      "Position": {
+        "x": 0.0,
+        "y": 0,
+        "z": 5.25
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 4.5,
+        "y": 0.1,
+        "z": 4.5
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Cube",
+            "Material": "core_resources/materials/reflections_demo/mirror_4.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 36",
+      "Position": {
+        "x": -2.81,
+        "y": 1.171,
+        "z": 2.202
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.636,
+        "y": 0.636,
+        "z": 0.636
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_cyan.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 37",
+      "Position": {
+        "x": -2.941,
+        "y": 1.258,
+        "z": 5.447
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.587,
+        "y": 0.587,
+        "z": 0.587
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_blue.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 38",
+      "Position": {
+        "x": -2.529,
+        "y": 1.096,
+        "z": 8.067
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.459,
+        "y": 0.459,
+        "z": 0.459
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_purple.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 39",
+      "Position": {
+        "x": -0.284,
+        "y": 3.218,
+        "z": 2.467
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.667,
+        "y": 0.667,
+        "z": 0.667
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_pink.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 40",
+      "Position": {
+        "x": 0.118,
+        "y": 1.939,
+        "z": 5.107
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.795,
+        "y": 0.795,
+        "z": 0.795
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_red.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 41",
+      "Position": {
+        "x": 0.163,
+        "y": 2.609,
+        "z": 8.07
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.517,
+        "y": 0.517,
+        "z": 0.517
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_orange.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 42",
+      "Position": {
+        "x": 2.634,
+        "y": 3.147,
+        "z": 2.637
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.582,
+        "y": 0.582,
+        "z": 0.582
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_yellow.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 43",
+      "Position": {
+        "x": 2.984,
+        "y": 2.793,
+        "z": 5.441
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.791,
+        "y": 0.791,
+        "z": 0.791
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_green.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 44",
+      "Position": {
+        "x": 2.811,
+        "y": 0.907,
+        "z": 7.963
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.541,
+        "y": 0.541,
+        "z": 0.541
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_cyan.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Mirror Plane 5 (roughness 0.75)",
+      "Position": {
+        "x": 10.5,
+        "y": 0,
+        "z": 5.25
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 4.5,
+        "y": 0.1,
+        "z": 4.5
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Cube",
+            "Material": "core_resources/materials/reflections_demo/mirror_5.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 45",
+      "Position": {
+        "x": 7.568,
+        "y": 2.354,
+        "z": 2.306
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.461,
+        "y": 0.461,
+        "z": 0.461
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_blue.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 46",
+      "Position": {
+        "x": 7.668,
+        "y": 3.405,
+        "z": 5.512
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.833,
+        "y": 0.833,
+        "z": 0.833
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_purple.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 47",
+      "Position": {
+        "x": 7.619,
+        "y": 1.654,
+        "z": 7.882
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.832,
+        "y": 0.832,
+        "z": 0.832
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_pink.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 48",
+      "Position": {
+        "x": 10.323,
+        "y": 2.899,
+        "z": 2.524
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.529,
+        "y": 0.529,
+        "z": 0.529
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_red.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 49",
+      "Position": {
+        "x": 10.488,
+        "y": 2.925,
+        "z": 5.342
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.786,
+        "y": 0.786,
+        "z": 0.786
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_orange.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 50",
+      "Position": {
+        "x": 10.596,
+        "y": 2.583,
+        "z": 8.296
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.484,
+        "y": 0.484,
+        "z": 0.484
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_yellow.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 51",
+      "Position": {
+        "x": 13.287,
+        "y": 2.865,
+        "z": 2.257
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.75,
+        "y": 0.75,
+        "z": 0.75
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_green.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 52",
+      "Position": {
+        "x": 13.48,
+        "y": 1.793,
+        "z": 5.533
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.583,
+        "y": 0.583,
+        "z": 0.583
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_cyan.material"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Sphere 53",
+      "Position": {
+        "x": 13.568,
+        "y": 1.302,
+        "z": 8.185
+      },
+      "Rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "Scale": {
+        "x": 0.611,
+        "y": 0.611,
+        "z": 0.611
+      },
+      "Components": [
+        {
+          "Name": "MeshRenderer",
+          "Data": {
+            "Mesh": "core_resources/models/Sphere",
+            "Material": "core_resources/materials/reflections_demo/sphere_blue.material"
+          }
+        }
+      ]
+    }
+  ]
+}

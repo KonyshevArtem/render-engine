@@ -3,10 +3,14 @@
 
 #include "enums/texture_internal_format.h"
 
+#include <cstdint>
+
 struct GraphicsBackendTextureViewDescriptor
 {
     TextureInternalFormat Format = TextureInternalFormat::RGBA8;
     bool ReadWrite = false;
+    // Mip a read-write view writes to; read-only views see every mip
+    uint32_t MipLevel = 0;
 
     bool operator==(const GraphicsBackendTextureViewDescriptor& desc) const = default;
 };

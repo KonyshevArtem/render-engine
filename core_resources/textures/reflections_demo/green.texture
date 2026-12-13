@@ -1,0 +1,14 @@
+{
+  "Paths": [
+    "green.png"
+  ],
+  "Type": "2D",
+  "Formats": {
+    "Windows": "BC7",
+    "Android": "ASTC_4X4",
+    "Mac": "ASTC_4X4",
+    "iOS": "ASTC_4X4"
+  },
+  "Linear": false,
+  "Mips": false
+}

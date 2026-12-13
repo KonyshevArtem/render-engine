@@ -49,6 +49,12 @@ cbuffer Lighting : register(LIGHTING_DATA)
 TextureCube _ReflectionCube : register(REFLECTION_CUBE);
 SamplerState sampler_ReflectionCube : register(REFLECTION_CUBE_SAMPLER);
 
+#ifdef RAYTRACED_REFLECTIONS
+// Premultiplied by coverage: alpha is 0 where nothing was traced, mips are box filtered
+Texture2D<float4> _RaytracedReflections : register(RAYTRACED_REFLECTIONS_TEXTURE);
+SamplerState sampler_RaytracedReflections : register(RAYTRACED_REFLECTIONS_SAMPLER);
+#endif
+
 float lightAttenuation(float distance, float range)
 {
     // https://www.desmos.com/calculator/scz7zhonfw
@@ -67,9 +73,31 @@ float3 SampleReflectionCube(float3 direction, float level)
     return _ReflectionCube.SampleLevel(sampler_ReflectionCube, direction, level).rgb;
 }
 
-half3 sampleReflection(float3 normalWS, float3 posWS, float roughness, float3 cameraPosWS)
+#ifdef RAYTRACED_REFLECTIONS
+// Rougher surfaces read blurrier mips; returns false where the pixel has no traced reflection
+bool SampleRaytracedReflection(uint2 pixelPos, float roughness, out float3 reflection)
+{
+    uint width, height, mipCount;
+    _RaytracedReflections.GetDimensions(0, width, height, mipCount);
+
+    float2 uv = (float2(pixelPos) + 0.5) / float2(width, height);
+    float4 premultiplied = _RaytracedReflections.SampleLevel(sampler_RaytracedReflections, uv, roughness * (mipCount - 1));
+
+    reflection = premultiplied.rgb / max(premultiplied.a, 0.0001);
+    return premultiplied.a > 0.0001;
+}
+#endif
+
+half3 sampleReflection(float3 normalWS, float3 posWS, float roughness, float3 cameraPosWS, uint2 pixelPos, bool isOpaque)
 {
     #if defined(_REFLECTION)
+    #ifdef RAYTRACED_REFLECTIONS
+    // The traced texture holds what the opaque surface in the pixel reflects, so it doesn't apply to transparents
+    float3 raytracedReflection;
+    if (isOpaque && SampleRaytracedReflection(pixelPos, roughness, raytracedReflection))
+        return raytracedReflection;
+    #endif
+
     float3 viewDirWS = normalize(posWS - cameraPosWS);
     float3 reflectedViewWS = reflect(viewDirWS, normalWS);
     return SampleReflectionCube(reflectedViewWS, roughness * _ReflectionCubeMips);
@@ -237,11 +265,11 @@ float3 GetIndirectLight(float3 posWS, float3 normalWS, float3 albedo, uint2 pixe
     return albedo.rgb * indirectLighting;
 }
 
-float3 GetReflection(float3 normalWS, float3 posWS, float3 albedo, float roughness, float metallness, float3 cameraPosWS)
+float3 GetReflection(float3 normalWS, float3 posWS, float3 albedo, float roughness, float metallness, float3 cameraPosWS, uint2 pixelPos, bool isOpaque)
 {
 #ifdef _REFLECTION
     float3 F0 = lerp((float3) 0.04, albedo, metallness);
-    float3 reflectionIrradiance = sampleReflection(normalWS, posWS, roughness, cameraPosWS);
+    float3 reflectionIrradiance = sampleReflection(normalWS, posWS, roughness, cameraPosWS, pixelPos, isOpaque);
     return albedo.rgb * F0 * reflectionIrradiance;
 #else  
     return float3(0, 0, 0);
@@ -263,7 +291,7 @@ float3 getLightPBR(float3 posWS, float3 normalWS, float3 albedo, float roughness
 
     float3 directLighting = GetDirectLight(posWS, shadingNormalWS, albedo, roughness, metallness, cameraPosWS, pixelPos, isOpaque);
     float3 indirectLighting = GetIndirectLight(posWS, normalWS, albedo, pixelPos, ditherProbeCascades);
-    float3 reflection = GetReflection(shadingNormalWS, posWS, albedo, roughness, metallness, cameraPosWS);
+    float3 reflection = GetReflection(shadingNormalWS, posWS, albedo, roughness, metallness, cameraPosWS, pixelPos, isOpaque);
     return indirectLighting + directLighting + reflection;
 }
 

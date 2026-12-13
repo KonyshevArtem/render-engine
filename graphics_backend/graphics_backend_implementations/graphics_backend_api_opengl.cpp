@@ -86,6 +86,7 @@ namespace OpenGLLocal
         GLuint GLTexture;
         TextureType Type;
         GLenum Format;
+        GLint MipLevel;
     };
 
     struct RenderTargetState
@@ -389,6 +390,7 @@ GraphicsBackendTextureView GraphicsBackendOpenGL::CreateTextureView(const Graphi
     viewData->GLTexture = texture.Texture;
     viewData->Type = texture.Type;
     viewData->Format = OpenGLHelpers::ToTextureInternalFormat(texture.Format, texture.IsLinear);
+    viewData->MipLevel = static_cast<GLint>(descriptor.MipLevel);
 
     GraphicsBackendTextureView textureView{};
     textureView.TextureView = viewData;
@@ -466,7 +468,7 @@ void GraphicsBackendOpenGL::BindRWTexture_Internal(const GraphicsBackendTextureV
     const OpenGLLocal::TextureViewData* viewData = static_cast<OpenGLLocal::TextureViewData*>(textureView.TextureView);
 
     const GLboolean layered = viewData->Type == TextureType::TEXTURE_1D || viewData->Type == TextureType::TEXTURE_2D || viewData->Type == TextureType::TEXTURE_3D ? GL_FALSE : GL_TRUE;
-    glBindImageTexture(index, viewData->GLTexture, 0, layered, 0, GL_READ_WRITE, viewData->Format);
+    glBindImageTexture(index, viewData->GLTexture, viewData->MipLevel, layered, 0, GL_READ_WRITE, viewData->Format);
 }
 
 void GraphicsBackendOpenGL::BindSampler_Internal(const GraphicsBackendSampler& sampler, uint32_t index)

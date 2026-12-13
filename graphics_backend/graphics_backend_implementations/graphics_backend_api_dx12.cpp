@@ -1188,11 +1188,22 @@ GraphicsBackendTextureView GraphicsBackendDX12::CreateTextureView(const Graphics
 
         switch (uavDesc.ViewDimension)
         {
+        case D3D12_UAV_DIMENSION_TEXTURE1D:
+            uavDesc.Texture1D.MipSlice = descriptor.MipLevel;
+            break;
         case D3D12_UAV_DIMENSION_TEXTURE1DARRAY:
+            uavDesc.Texture1DArray.MipSlice = descriptor.MipLevel;
             uavDesc.Texture1DArray.ArraySize = -1;
             break;
+        case D3D12_UAV_DIMENSION_TEXTURE2D:
+            uavDesc.Texture2D.MipSlice = descriptor.MipLevel;
+            break;
         case D3D12_UAV_DIMENSION_TEXTURE2DARRAY:
+            uavDesc.Texture2DArray.MipSlice = descriptor.MipLevel;
             uavDesc.Texture2DArray.ArraySize = -1;
+            break;
+        case D3D12_UAV_DIMENSION_TEXTURE3D:
+            uavDesc.Texture3D.MipSlice = descriptor.MipLevel;
             break;
         case D3D12_UAV_DIMENSION_TEXTURE2DMSARRAY:
             uavDesc.Texture2DMSArray.ArraySize = -1;

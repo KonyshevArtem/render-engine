@@ -15,6 +15,42 @@
 #include "editor/texture_viewer/texture_viewer.h"
 #include "graphics/graphics_settings.h"
 #include "resources/resources.h"
+#include "graphics/graphics.h"
+#include "graphics_buffer/ring_buffer.h"
+
+#include <algorithm>
+
+namespace RaytracingPassLocal
+{
+	// One temporal dispatch plus the spatial iterations, each needs its own constant buffer slice
+	constexpr int k_MaxShadowsDenoiseSpatialIterations = 5;
+
+	void UpdateRWTextureResources(TextureResources& textureResources, uint32_t width, uint32_t height, TextureInternalFormat format, const std::string& name, bool& outRecreated)
+	{
+		if (textureResources.Texture && textureResources.Texture->GetWidth() == width && textureResources.Texture->GetHeight() == height)
+			return;
+
+		GraphicsBackendTextureDescriptor descriptor{};
+		descriptor.Type = TextureType::TEXTURE_2D;
+		descriptor.Width = width;
+		descriptor.Height = height;
+		descriptor.MipLevels = 1;
+		descriptor.Format = format;
+		descriptor.Linear = true;
+		descriptor.ReadWrite = true;
+
+		GraphicsBackendTextureViewDescriptor viewDescriptor{};
+		viewDescriptor.Format = format;
+
+		textureResources.Texture = std::make_shared<Texture>(descriptor, name);
+		textureResources.View = std::make_shared<TextureView>(textureResources.Texture, viewDescriptor, name + "_View");
+
+		viewDescriptor.ReadWrite = true;
+		textureResources.RWView = std::make_shared<TextureView>(textureResources.Texture, viewDescriptor, name + "_RWView");
+
+		outRecreated = true;
+	}
+}
 
 RaytracingPass::RaytracingPass(const std::shared_ptr<RaytracingScene>& rtScene) :
 	m_PrimaryRaysDebugEnabled(false),
@@ -22,6 +58,9 @@ RaytracingPass::RaytracingPass(const std::shared_ptr<RaytracingScene>& rtScene) 
 	m_PrimaryRaysDebugUVEnabled(false),
 	m_RaytracedShadowsEnabled(true),
 	m_RaytracedSoftShadowsEnabled(true),
+	m_ShadowsHistoryIndex(0),
+	m_ShadowsHistoryValid(false),
+	m_ShadowsDenoiseEnabled(true),
 	m_RaytracingScene(rtScene),
 	m_Rng(std::random_device{}())
 {
@@ -29,6 +68,9 @@ RaytracingPass::RaytracingPass(const std::shared_ptr<RaytracingScene>& rtScene) 
 	m_FileWatcher.AddFile("core_resources/shaders/raytracing/primary_rays_debug.hlsl");
 	m_FileWatcher.AddFile("core_resources/shaders/raytracing/raytraced_shadows.hlsl");
 	m_FileWatcher.AddFile("core_resources/shaders/raytracing/raytracing_common.h");
+	m_FileWatcher.AddFile("core_resources/shaders/raytracing/raytraced_shadows_denoise_common.h");
+	m_FileWatcher.AddFile("core_resources/shaders/raytracing/raytraced_shadows_denoise_temporal.hlsl");
+	m_FileWatcher.AddFile("core_resources/shaders/raytracing/raytraced_shadows_denoise_spatial.hlsl");
 
 	DeveloperConsole::AddCommand(L"Raytracing.Debug.PrimaryRays", &m_PrimaryRaysDebugEnabled);
 	DeveloperConsole::AddCommand(L"Raytracing.Debug.PrimaryRays.Instances", &m_PrimaryRaysDebugInstancesEnabled);
@@ -36,6 +78,14 @@ RaytracingPass::RaytracingPass(const std::shared_ptr<RaytracingScene>& rtScene) 
 	DeveloperConsole::AddCommand(L"Raytracing.Shadows.Enabled", &m_RaytracedShadowsEnabled);
 	DeveloperConsole::AddCommand(L"Raytracing.Shadows.Soft", &m_RaytracedSoftShadowsEnabled);
 	DeveloperConsole::AddCommand(L"Raytracing.Shadows.Samples", &m_RaytracedShadowsSamplesCount);
+	DeveloperConsole::AddCommand(L"Raytracing.Shadows.Denoise", &m_ShadowsDenoiseEnabled);
+	DeveloperConsole::AddCommand(L"Raytracing.Shadows.Denoise.SpatialIterations", &m_ShadowsDenoiseSpatialIterations);
+	DeveloperConsole::AddCommand(L"Raytracing.Shadows.Denoise.MaxHistory", &m_ShadowsDenoiseMaxHistory);
+
+	GraphicsBackendBufferDescriptor denoiseBufferDescriptor{};
+	denoiseBufferDescriptor.Size = 256 * (1 + RaytracingPassLocal::k_MaxShadowsDenoiseSpatialIterations);
+	denoiseBufferDescriptor.AllowCPUWrites = true;
+	m_ShadowsDenoiseDataBuffer = std::make_shared<RingBuffer>(denoiseBufferDescriptor, "Raytracing/ShadowsDenoiseData");
 
 	m_BlueNoiseTexture.Texture = Resources::Load<Texture>("core_resources/textures/noise/blue_noise");
 
@@ -75,9 +125,17 @@ void RaytracingPass::Prepare(RenderData& renderData)
 		}
 
 		renderData.RaytracedShadowsTarget = m_RaytracedShadowsTarget;
+
+		if (m_ShadowsDenoiseEnabled)
+			UpdateShadowsDenoiseTextures(width, height);
+		else
+			ClearShadowsDenoiseTextures();
 	}
 	else
+	{
 		Shader::RemoveGlobalDefine("_RAYTRACED_SHADOWS");
+		ClearShadowsDenoiseTextures();
+	}
 }
 
 void RaytracingPass::Execute(const RenderData& renderData)
@@ -91,7 +149,12 @@ void RaytracingPass::ExecuteRaytracedShadows(const RenderData& renderData)
 
 	const std::shared_ptr<Shader> shader = m_RaytracedShadowsShaders[m_RaytracedSoftShadowsEnabled ? 1 : 0];
 	if (!shader || !shader->IsValid())
+	{
+		// The shadow mask slot can still hold a denoise texture that Prepare destroyed (resize, denoise turned off)
+		GraphicsBackend::Current()->BindTexture(renderData.RaytracedShadowsTarget.View->GetBackendTextureView(), GlobalConstants::TextureIndex::RT_SHADOW_MASK);
+		m_ShadowsHistoryValid = false;
 		return;
+	}
 
 	Profiler::Marker _("RaytracingPass::ExecuteRaytracedShadows");
 
@@ -147,12 +210,152 @@ void RaytracingPass::ExecuteRaytracedShadows(const RenderData& renderData)
 		const std::shared_ptr<Mesh> fullscreenMesh = Mesh::GetFullscreenMesh();
 		GraphicsBackend::Current()->UseProgram(shader->GetProgram(fullscreenMesh));
 		GraphicsBackend::Current()->DrawElements(fullscreenMesh->GetGraphicsBackendGeometry(), fullscreenMesh->GetPrimitiveType(), fullscreenMesh->GetElementsCount(), fullscreenMesh->GetIndicesDataType());
-
-		GraphicsBackend::Current()->BindTexture(renderData.RaytracedShadowsTarget.View->GetBackendTextureView(), GlobalConstants::TextureIndex::RT_SHADOW_MASK);
 	}
 	GraphicsBackend::Current()->EndRenderPass();
 
 	TextureViewer::RegisterTexture(renderData.RaytracedShadowsTarget.View, "Raytracing/Shadows");
+
+	std::shared_ptr<TextureView> shadowMask = m_ShadowsDenoiseEnabled ? ExecuteShadowsDenoise(renderData) : nullptr;
+	if (!shadowMask)
+	{
+		shadowMask = renderData.RaytracedShadowsTarget.View;
+		m_ShadowsHistoryValid = false;
+	}
+
+	GraphicsBackend::Current()->BindTexture(shadowMask->GetBackendTextureView(), GlobalConstants::TextureIndex::RT_SHADOW_MASK);
+}
+
+std::shared_ptr<TextureView> RaytracingPass::ExecuteShadowsDenoise(const RenderData& renderData)
+{
+	if (!m_ShadowsHistory[0].Texture)
+		return nullptr;
+	if (!m_ShadowsDenoiseTemporalShader || !m_ShadowsDenoiseTemporalShader->IsValid() || !m_ShadowsDenoiseSpatialShader || !m_ShadowsDenoiseSpatialShader->IsValid())
+		return nullptr;
+
+	Profiler::Marker _("RaytracingPass::ExecuteShadowsDenoise");
+
+	const uint32_t width = renderData.RaytracedShadowsTarget.Texture->GetWidth();
+	const uint32_t height = renderData.RaytracedShadowsTarget.Texture->GetHeight();
+
+	const uint32_t prevHistoryIndex = m_ShadowsHistoryIndex;
+	const uint32_t historyIndex = 1 - prevHistoryIndex;
+	const Matrix4x4 viewProjMatrix = Graphics::GetGPUProjectionMatrix(renderData.ProjectionMatrix) * renderData.ViewMatrix;
+	// Same as _InvVPMatrix in the camera data: takes depth in [0, 1]
+	Matrix4x4 depthRemap = Matrix4x4::Identity();
+	depthRemap.m22 = 2.0f;
+	depthRemap.m32 = -1.0f;
+	const Matrix4x4 invViewProjMatrix = (renderData.ProjectionMatrix * renderData.ViewMatrix).Invert() * depthRemap;
+	const int spatialIterations = std::clamp(m_ShadowsDenoiseSpatialIterations, 0, RaytracingPassLocal::k_MaxShadowsDenoiseSpatialIterations);
+
+	uint32_t outputIndex = 0;
+
+	GraphicsBackend::Current()->BeginComputePass("RaytracingPass::ExecuteShadowsDenoise");
+	{
+		Profiler::GPUMarker gpuMarker("RaytracingPass::ExecuteShadowsDenoise");
+
+		Graphics::SetCameraData(renderData.ViewMatrix, renderData.ProjectionMatrix, renderData.NearPlane, renderData.FarPlane);
+
+		// Temporal accumulation
+		{
+			struct
+			{
+				Matrix4x4 PrevVPMatrix;
+				Matrix4x4 PrevInvVPMatrix;
+
+				Vector2UI TargetSize;
+				Vector2 InvTargetSize;
+
+				float MaxHistoryLength;
+				uint32_t ResetHistory;
+				Vector2 Padding0;
+			} temporalData{};
+
+			temporalData.PrevVPMatrix = m_PrevViewProjMatrix;
+			temporalData.PrevInvVPMatrix = m_PrevInvViewProjMatrix;
+			temporalData.TargetSize = Vector2UI(width, height);
+			temporalData.InvTargetSize = Vector2(1.0f / width, 1.0f / height);
+			temporalData.MaxHistoryLength = static_cast<float>(std::max(m_ShadowsDenoiseMaxHistory, 1));
+			temporalData.ResetHistory = m_ShadowsHistoryValid ? 0 : 1;
+
+			const uint64_t offset = m_ShadowsDenoiseDataBuffer->SetData(&temporalData, 0, sizeof(temporalData));
+			GraphicsBackend::Current()->BindConstantBuffer(m_ShadowsDenoiseDataBuffer->GetBackendBuffer(), 0, offset, sizeof(temporalData));
+
+			GraphicsBackend::Current()->BindTexture(renderData.RaytracedShadowsTarget.View->GetBackendTextureView(), 0);
+			GraphicsBackend::Current()->BindTexture(renderData.CameraDepthTarget.View->GetBackendTextureView(), 1);
+			GraphicsBackend::Current()->BindTexture(m_ShadowsHistory[prevHistoryIndex].View->GetBackendTextureView(), 2);
+			GraphicsBackend::Current()->BindTexture(renderData.PrevCameraDepthTarget.View->GetBackendTextureView(), 3);
+			GraphicsBackend::Current()->BindRWTexture(m_ShadowsHistory[historyIndex].RWView->GetBackendTextureView(), 0);
+			GraphicsBackend::Current()->BindRWTexture(m_ShadowsDenoised[outputIndex].RWView->GetBackendTextureView(), 1);
+
+			GraphicsBackend::Current()->UseProgram(m_ShadowsDenoiseTemporalShader->GetProgram());
+			GraphicsBackend::Current()->Dispatch(width, height, 1);
+		}
+
+		// Spatial filter, the tap spacing doubles every iteration
+		for (int i = 0; i < spatialIterations; ++i)
+		{
+			struct
+			{
+				Vector2UI TargetSize;
+				int32_t StepSize;
+				float Padding0;
+
+				Vector2 InvTargetSize;
+				Vector2 Padding1;
+			} spatialData{};
+
+			spatialData.TargetSize = Vector2UI(width, height);
+			spatialData.InvTargetSize = Vector2(1.0f / width, 1.0f / height);
+			spatialData.StepSize = 1 << i;
+
+			const uint64_t offset = m_ShadowsDenoiseDataBuffer->SetData(&spatialData, 0, sizeof(spatialData));
+			GraphicsBackend::Current()->BindConstantBuffer(m_ShadowsDenoiseDataBuffer->GetBackendBuffer(), 0, offset, sizeof(spatialData));
+
+			const uint32_t inputIndex = outputIndex;
+			outputIndex = 1 - outputIndex;
+
+			GraphicsBackend::Current()->BindTexture(m_ShadowsDenoised[inputIndex].View->GetBackendTextureView(), 0);
+			GraphicsBackend::Current()->BindTexture(renderData.CameraDepthTarget.View->GetBackendTextureView(), 1);
+			GraphicsBackend::Current()->BindTexture(renderData.GBuffers[1].View->GetBackendTextureView(), 2);
+			GraphicsBackend::Current()->BindRWTexture(m_ShadowsDenoised[outputIndex].RWView->GetBackendTextureView(), 0);
+
+			GraphicsBackend::Current()->UseProgram(m_ShadowsDenoiseSpatialShader->GetProgram());
+			GraphicsBackend::Current()->Dispatch(width, height, 1);
+		}
+	}
+	GraphicsBackend::Current()->EndComputePass();
+
+	m_PrevViewProjMatrix = viewProjMatrix;
+	m_PrevInvViewProjMatrix = invViewProjMatrix;
+	m_ShadowsHistoryIndex = historyIndex;
+	m_ShadowsHistoryValid = true;
+
+	TextureViewer::RegisterTexture(m_ShadowsHistory[historyIndex].View, "Raytracing/ShadowsHistory");
+	TextureViewer::RegisterTexture(m_ShadowsDenoised[outputIndex].View, "Raytracing/ShadowsDenoised");
+
+	return m_ShadowsDenoised[outputIndex].View;
+}
+
+void RaytracingPass::UpdateShadowsDenoiseTextures(uint32_t width, uint32_t height)
+{
+	bool recreated = false;
+	RaytracingPassLocal::UpdateRWTextureResources(m_ShadowsHistory[0], width, height, TextureInternalFormat::RGBA16F, "Raytracing/ShadowsHistory0", recreated);
+	RaytracingPassLocal::UpdateRWTextureResources(m_ShadowsHistory[1], width, height, TextureInternalFormat::RGBA16F, "Raytracing/ShadowsHistory1", recreated);
+	RaytracingPassLocal::UpdateRWTextureResources(m_ShadowsDenoised[0], width, height, TextureInternalFormat::RG16F, "Raytracing/ShadowsDenoised0", recreated);
+	RaytracingPassLocal::UpdateRWTextureResources(m_ShadowsDenoised[1], width, height, TextureInternalFormat::RG16F, "Raytracing/ShadowsDenoised1", recreated);
+
+	if (recreated)
+		m_ShadowsHistoryValid = false;
+}
+
+void RaytracingPass::ClearShadowsDenoiseTextures()
+{
+	for (int i = 0; i < 2; ++i)
+	{
+		m_ShadowsHistory[i].Clear();
+		m_ShadowsDenoised[i].Clear();
+	}
+	m_ShadowsHistoryValid = false;
 }
 
 void RaytracingPass::ExecutePrimaryRaysDebug(const RenderData& renderData)
@@ -230,4 +433,6 @@ void RaytracingPass::LoadShaders(bool reload)
 	m_PrimaryRaysDebugShader = Resources::LoadShader("core_resources/shaders/raytracing/primary_rays_debug", { "_RECEIVE_SHADOWS" }, reload);
 	m_RaytracedShadowsShaders[0] = Resources::LoadShader("core_resources/shaders/raytracing/raytraced_shadows", {}, reload);
 	m_RaytracedShadowsShaders[1] = Resources::LoadShader("core_resources/shaders/raytracing/raytraced_shadows", {"RAYTRACED_SOFT_SHADOWS"}, reload);
+	m_ShadowsDenoiseTemporalShader = Resources::LoadShader("core_resources/shaders/raytracing/raytraced_shadows_denoise_temporal", {}, reload);
+	m_ShadowsDenoiseSpatialShader = Resources::LoadShader("core_resources/shaders/raytracing/raytraced_shadows_denoise_spatial", {}, reload);
 }

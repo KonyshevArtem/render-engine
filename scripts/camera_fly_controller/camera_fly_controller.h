@@ -25,6 +25,7 @@ private:
     void UpdateTouchInputs();
 
     Vector2 m_CameraEulerAngles;
+    bool m_EulerAnglesInitialized = false;
 
     bool m_HasMoveTouch = false;
     uint64_t m_MoveTouchId = 0;

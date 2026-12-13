@@ -20,6 +20,16 @@ DEFINE_COMPONENT_DEFAULT_ASYNC_CONSTRUCTOR(CameraFlyController)
 
 void CameraFlyController::Update()
 {
+    if (!m_EulerAnglesInitialized)
+    {
+        // Start from the rotation the scene placed the camera with, inverting the yaw * pitch composition below
+        const Vector3 forward = GetGameObject()->GetRotation() * Vector3(0, 0, 1);
+        const float yaw = atan2f(-forward.x, forward.z) * 180 / static_cast<float>(M_PI);
+        const float pitch = asinf(std::clamp(forward.y, -1.0f, 1.0f)) * 180 / static_cast<float>(M_PI);
+        m_CameraEulerAngles = Vector2(yaw < 0 ? yaw + 360 : yaw, pitch < 0 ? pitch + 360 : pitch);
+        m_EulerAnglesInitialized = true;
+    }
+
     float cameraRotationDelta = CAMERA_ROT_SPEED * Time::GetDeltaTime();
     if (Input::GetMouseButton(Input::MouseButton::RIGHT))
         m_CameraEulerAngles += Input::GetMouseDelta() * cameraRotationDelta;

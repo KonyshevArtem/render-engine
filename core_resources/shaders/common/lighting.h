@@ -248,11 +248,22 @@ float3 GetReflection(float3 normalWS, float3 posWS, float3 albedo, float roughne
 #endif
 }
 
+float3 ClampNormalToViewHemisphere(float3 normalWS, float3 viewDirWS)
+{
+    const float minNdotV = 0.01;
+    float NdotV = dot(normalWS, viewDirWS);
+    if (NdotV < minNdotV)
+        normalWS = normalize(normalWS + (minNdotV - NdotV) * viewDirWS);
+    return normalWS;
+}
+
 float3 getLightPBR(float3 posWS, float3 normalWS, float3 albedo, float roughness, float metallness, float3 cameraPosWS, uint2 pixelPos, bool isOpaque, bool ditherProbeCascades)
 {
-    float3 directLighting = GetDirectLight(posWS, normalWS, albedo, roughness, metallness, cameraPosWS, pixelPos, isOpaque);
+    float3 shadingNormalWS = ClampNormalToViewHemisphere(normalWS, normalize(cameraPosWS - posWS));
+
+    float3 directLighting = GetDirectLight(posWS, shadingNormalWS, albedo, roughness, metallness, cameraPosWS, pixelPos, isOpaque);
     float3 indirectLighting = GetIndirectLight(posWS, normalWS, albedo, pixelPos, ditherProbeCascades);
-    float3 reflection = GetReflection(normalWS, posWS, albedo, roughness, metallness, cameraPosWS);
+    float3 reflection = GetReflection(shadingNormalWS, posWS, albedo, roughness, metallness, cameraPosWS);
     return indirectLighting + directLighting + reflection;
 }
 

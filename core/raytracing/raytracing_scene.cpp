@@ -163,12 +163,19 @@ void RaytracingScene::Update(RenderData& renderData)
 			const uint32_t perInstanceDataRequiredSize = sizeof(PerInstanceData) * m_PerInstanceData.size();
 			if (!m_PerInstanceDataBuffer || m_PerInstanceDataBuffer->GetSize() < perInstanceDataRequiredSize)
 			{
+				// Grow with headroom, instances are added a few at a time while BLASes are built
+				const uint32_t currentCapacity = m_PerInstanceDataBuffer ? static_cast<uint32_t>(m_PerInstanceDataBuffer->GetSize() / sizeof(PerInstanceData)) : 0;
+				const uint32_t capacity = std::max(static_cast<uint32_t>(m_PerInstanceData.size()), currentCapacity * 2);
+
 				GraphicsBackendBufferDescriptor bufferDescriptor{};
-				bufferDescriptor.Size = perInstanceDataRequiredSize;
+				bufferDescriptor.Size = capacity * sizeof(PerInstanceData);
 				bufferDescriptor.AllowCPUWrites = true;
 				m_PerInstanceDataBuffer = std::make_shared<GraphicsBuffer>(bufferDescriptor, "RT_Scene_PerInstanceData", nullptr);
 
-				GraphicsBackendBufferViewDescriptor bufferViewDescriptor = GraphicsBackendBufferViewDescriptor::Structured(m_PerInstanceData.size(), sizeof(PerInstanceData), 0, false);
+				// The view must cover the buffer's whole (aligned) size, since that size is what decides when the buffer is recreated:
+				// instances past the view's end would read zeroed data, i.e. bindless slot 0 instead of their own vertex and index buffers
+				const uint32_t viewElementsCount = static_cast<uint32_t>(m_PerInstanceDataBuffer->GetSize() / sizeof(PerInstanceData));
+				GraphicsBackendBufferViewDescriptor bufferViewDescriptor = GraphicsBackendBufferViewDescriptor::Structured(viewElementsCount, sizeof(PerInstanceData), 0, false);
 				m_PerInstanceDataBufferView = std::make_shared<GraphicsBufferView>(m_PerInstanceDataBuffer, bufferViewDescriptor, "RT_Scene_PerInstanceDataView");
 			}
 
@@ -276,7 +283,9 @@ void RaytracingScene::UploadRTMaterials()
 		bufferDescriptor.AllowCPUWrites = true;
 		m_RTMaterialsBuffer = std::make_shared<GraphicsBuffer>(bufferDescriptor, "RT_Scene_Materials", nullptr);
 
-		GraphicsBackendBufferViewDescriptor bufferViewDescriptor = GraphicsBackendBufferViewDescriptor::Structured(capacity, sizeof(RTMaterialData), 0, false);
+		// Cover the whole aligned size, like the per-instance data view
+		const uint32_t viewElementsCount = static_cast<uint32_t>(m_RTMaterialsBuffer->GetSize() / sizeof(RTMaterialData));
+		GraphicsBackendBufferViewDescriptor bufferViewDescriptor = GraphicsBackendBufferViewDescriptor::Structured(viewElementsCount, sizeof(RTMaterialData), 0, false);
 		m_RTMaterialsBufferView = std::make_shared<GraphicsBufferView>(m_RTMaterialsBuffer, bufferViewDescriptor, "RT_Scene_MaterialsView");
 
 		m_RTMaterialsDirty = true;

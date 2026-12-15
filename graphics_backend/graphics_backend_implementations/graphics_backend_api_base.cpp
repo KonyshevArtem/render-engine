@@ -730,6 +730,24 @@ uint32_t GraphicsBackendBase::GetIndicesDataTypeSize(IndicesDataType dataType)
 	}
 }
 
+bool GraphicsBackendBase::SupportsPixCapture() const
+{
+    return false;
+}
+
+void GraphicsBackendBase::CapturePixFrame()
+{
+}
+
+bool GraphicsBackendBase::PollFinishedPixCapture(std::filesystem::path& outPath)
+{
+    return false;
+}
+
+void GraphicsBackendBase::OpenPixCapture(const std::filesystem::path& path)
+{
+}
+
 bool GraphicsBackendBase::SupportsRaytracing() const
 {
     return false;

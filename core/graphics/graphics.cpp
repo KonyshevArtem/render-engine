@@ -131,6 +131,9 @@ namespace Graphics
 
         s_SynchronousGraphicsPrepare = Arguments::Contains("-sync_graphics_prepare") || GraphicsBackend::Current()->GetName() == GraphicsBackendName::OPENGL || GraphicsBackend::Current()->GetName() == GraphicsBackendName::GLES;
         DeveloperConsole::AddCommand(L"Graphics.Prepare.Synchronous", &s_SynchronousGraphicsPrepare);
+
+        if (GraphicsBackend::Current()->SupportsPixCapture())
+            DeveloperConsole::AddFunctionCommand(L"Pix.Capture", [](const std::string&) { GraphicsBackend::Current()->CapturePixFrame(); });
     }
 
     void Shutdown()

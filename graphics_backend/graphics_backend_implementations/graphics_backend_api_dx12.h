@@ -96,6 +96,11 @@ public:
     bool RequireRasterizerStateForPSO() const override;
     bool RequireBlendStateForPSO() const override;
 
+    bool SupportsPixCapture() const override;
+    void CapturePixFrame() override;
+    bool PollFinishedPixCapture(std::filesystem::path& outPath) override;
+    void OpenPixCapture(const std::filesystem::path& path) override;
+
     bool SupportsRaytracing() const override;
 	GraphicsBackendBLAS CreateBLAS(const GraphicsBackendBLASDescriptor& descriptor, const std::string& name) override;
     GraphicsBackendTLAS CreateTLAS(const std::vector<GraphicsBackendRaytracingInstanceDescriptor>& instanceDescriptors, const std::string& name) override;

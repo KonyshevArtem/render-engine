@@ -56,6 +56,7 @@ private:
 	{
 		std::function<const std::wstring()> Getter;
 		std::function<void(const std::string&)> Setter;
+		bool IsFunction = false;
 	};
 
 	static std::unordered_map<std::wstring, Command> s_Commands;

@@ -26,6 +26,7 @@ void DeveloperConsole::AddFunctionCommand(const std::wstring& command, std::func
 	Command cmd;
 	cmd.Getter = [] { return L""; };
 	cmd.Setter = std::move(func);
+	cmd.IsFunction = true;
 
 	s_Commands[StringEncodingUtil::ToLower(command)] = cmd;
 }
@@ -123,9 +124,9 @@ void DeveloperConsole::HandleCommand(const std::wstring& command)
 
 	if (const auto& it = s_Commands.find(cmd); it != s_Commands.end())
 	{
-		if (split.size() > 1)
+		if (split.size() > 1 || it->second.IsFunction)
 		{
-			it->second.Setter(StringEncodingUtil::WStringToString(split[1]));
+			it->second.Setter(split.size() > 1 ? StringEncodingUtil::WStringToString(split[1]) : "");
 			AddUITextHistory(command);
 		}
 		else

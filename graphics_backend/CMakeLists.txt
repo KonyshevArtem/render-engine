@@ -74,6 +74,8 @@ add_library(GraphicsBackend
         types/graphics_backend_tlas_info.h
         helpers/aftermath.h
         helpers/aftermath.cpp
+        helpers/pix_capture.h
+        helpers/pix_capture.cpp
         types/graphics_backend_texture_view.h
         types/graphics_backend_texture_view_descriptor.h)
 

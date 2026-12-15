@@ -17,6 +17,7 @@
 
 #include <string>
 #include <vector>
+#include <filesystem>
 #include <memory>
 #include <unordered_map>
 #include <thread>
@@ -195,6 +196,11 @@ public:
     {
         return m_DrawCallCount;
     }
+
+    virtual bool SupportsPixCapture() const;
+    virtual void CapturePixFrame();
+    virtual bool PollFinishedPixCapture(std::filesystem::path& outPath);
+    virtual void OpenPixCapture(const std::filesystem::path& path);
 
     virtual bool SupportsRaytracing() const;
     virtual GraphicsBackendBLAS CreateBLAS(const GraphicsBackendBLASDescriptor& descriptor, const std::string& name);

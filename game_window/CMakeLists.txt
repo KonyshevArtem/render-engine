@@ -5,6 +5,8 @@ add_library(
         game_window.h
         top_menu_bar.cpp
         top_menu_bar.h
+        pix_capture_popup.cpp
+        pix_capture_popup.h
         windows/base_window.cpp
         windows/base_window.h
         windows/debug_console_window.cpp

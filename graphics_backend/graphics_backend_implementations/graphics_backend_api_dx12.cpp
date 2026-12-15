@@ -31,6 +31,7 @@
 #include "types/graphics_backend_texture_view.h"
 #include "helpers/dx12_helpers.h"
 #include "helpers/aftermath.h"
+#include "helpers/pix_capture.h"
 #include "math_utils.h"
 #include "debug.h"
 #include "hash.h"
@@ -861,6 +862,10 @@ void GraphicsBackendDX12::Init(void* data)
     const bool enableAftermath = Arguments::Contains("-aftermath");
 
     Aftermath::SetEnabled(enableAftermath);
+
+    // The PIX capturer has to be loaded before any D3D12 call to hook the device
+    if (Arguments::Contains("-pix"))
+        PixCapture::Load();
 
     if (debugLayer)
     {
@@ -2416,6 +2421,26 @@ bool GraphicsBackendDX12::RequireRasterizerStateForPSO() const
 bool GraphicsBackendDX12::RequireBlendStateForPSO() const
 {
     return true;
+}
+
+bool GraphicsBackendDX12::SupportsPixCapture() const
+{
+    return PixCapture::IsLoaded();
+}
+
+void GraphicsBackendDX12::CapturePixFrame()
+{
+    PixCapture::CaptureNextFrame();
+}
+
+bool GraphicsBackendDX12::PollFinishedPixCapture(std::filesystem::path& outPath)
+{
+    return PixCapture::PollFinishedCapture(outPath);
+}
+
+void GraphicsBackendDX12::OpenPixCapture(const std::filesystem::path& path)
+{
+    PixCapture::OpenCapture(path);
 }
 
 bool GraphicsBackendDX12::SupportsRaytracing() const

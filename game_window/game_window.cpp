@@ -4,6 +4,7 @@
 #ifdef ENABLE_IMGUI
 #include "top_menu_bar.h"
 #include "window_manager.h"
+#include "pix_capture_popup.h"
 #include "imgui.h"
 #endif
 
@@ -22,6 +23,7 @@ void GameWindow::Render() const
 #ifdef ENABLE_IMGUI
     TopMenuBar::Draw();
     WindowManager::DrawAllWindows();
+    PixCapturePopup::Draw();
 
     const std::string stats = "Draw Calls: " + std::to_string(GraphicsBackend::Current()->GetDrawCallCount());
     const float statsHeight = ImGui::CalcTextSize(stats.c_str()).y;

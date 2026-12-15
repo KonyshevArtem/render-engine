@@ -159,6 +159,10 @@ add_library(
 	raytracing/raytracing_probes.cpp
 	raytracing/raytracing_reflections.h
 	raytracing/raytracing_reflections.cpp
+	raytracing/raytracing_diffuse.h
+	raytracing/raytracing_diffuse.cpp
+	raytracing/raytracing_denoiser.h
+	raytracing/raytracing_denoiser.cpp
 	texture/texture_view.h
 	texture/texture_view.cpp
 	texture/texture_resources.h)

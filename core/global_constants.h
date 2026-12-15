@@ -21,6 +21,7 @@ namespace GlobalConstants
         PROBE_DISTANCES = 7,
         PROBE_BLUE_NOISE = 8,
         RT_REFLECTIONS = 9,
+        RT_DIFFUSE = 10,
 
         RT_SHADOW_MASK = DIRECTIONAL_SHADOW_MAP,
     };

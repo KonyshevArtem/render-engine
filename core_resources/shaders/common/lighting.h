@@ -54,6 +54,11 @@ SamplerState sampler_ReflectionCube : register(REFLECTION_CUBE_SAMPLER);
 Texture2D<float4> _RaytracedReflections : register(RAYTRACED_REFLECTIONS_TEXTURE);
 #endif
 
+#ifdef RAYTRACED_DIFFUSE
+// Denoised incoming radiance of cosine-weighted rays, the same quantity the probes store. Alpha is 0 where nothing was traced
+Texture2D<float4> _RaytracedDiffuse : register(RAYTRACED_DIFFUSE_TEXTURE);
+#endif
+
 float lightAttenuation(float distance, float range)
 {
     // https://www.desmos.com/calculator/scz7zhonfw
@@ -247,8 +252,18 @@ float3 GetDirectLight(float3 posWS, float3 normalWS, float3 albedo, float roughn
     return directLighting;
 }
 
-float3 GetIndirectLight(float3 posWS, float3 normalWS, float3 albedo, uint2 pixelPos, bool ditherProbeCascades)
+float3 GetIndirectLight(float3 posWS, float3 normalWS, float3 albedo, uint2 pixelPos, bool isOpaque, bool ditherProbeCascades)
 {
+#ifdef RAYTRACED_DIFFUSE
+    // The traced texture holds what reaches the opaque surface in the pixel, so it doesn't apply to transparents
+    if (isOpaque)
+    {
+        float4 traced = _RaytracedDiffuse.Load(int3(pixelPos, 0));
+        if (traced.a > 0.5)
+            return albedo.rgb * traced.rgb;
+    }
+#endif
+
 #ifdef PROBE_GI
     float cascadeNoise = ditherProbeCascades ? GetProbeCascadeDitherNoise(pixelPos) : 0;
     float3 indirectLighting = SampleProbeGI(posWS, normalWS, cascadeNoise);
@@ -284,7 +299,7 @@ float3 getLightPBR(float3 posWS, float3 normalWS, float3 albedo, float roughness
     float3 shadingNormalWS = ClampNormalToViewHemisphere(normalWS, normalize(cameraPosWS - posWS));
 
     float3 directLighting = GetDirectLight(posWS, shadingNormalWS, albedo, roughness, metallness, cameraPosWS, pixelPos, isOpaque);
-    float3 indirectLighting = GetIndirectLight(posWS, normalWS, albedo, pixelPos, ditherProbeCascades);
+    float3 indirectLighting = GetIndirectLight(posWS, normalWS, albedo, pixelPos, isOpaque, ditherProbeCascades);
     float3 reflection = GetReflection(shadingNormalWS, posWS, albedo, roughness, metallness, cameraPosWS, pixelPos, isOpaque);
     return indirectLighting + directLighting + reflection;
 }

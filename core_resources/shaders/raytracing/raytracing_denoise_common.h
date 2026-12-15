@@ -52,6 +52,17 @@ float GetViewDepthSlope(float center, float left, float right, float up, float d
     return max(dx, dy);
 }
 
+// Rougher surfaces scatter their rays wider, so they get more temporal history and a wider blur.
+// Diffuse lighting scatters over the whole hemisphere and is denoised like roughness 1
+float LoadDenoiseRoughness(Texture2D<float4> albedoRoughnessTexture, int2 pixel)
+{
+#ifdef DIFFUSE
+    return 1;
+#else
+    return saturate(albedoRoughnessTexture.Load(int3(pixel, 0)).w);
+#endif
+}
+
 int2 ClampPixel(int2 pixel, uint2 targetSize)
 {
     return clamp(pixel, int2(0, 0), int2(targetSize) - 1);

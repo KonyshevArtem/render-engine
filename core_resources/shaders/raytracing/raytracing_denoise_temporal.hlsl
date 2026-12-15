@@ -1,20 +1,21 @@
 #include "raytracing_denoise_common.h"
 
-// Accumulates the noisy reflections over frames. History is reprojected by the reflecting surface's position
-// with the previous frame's camera, which smears sharp reflections as the camera moves. So the number of
-// accumulated frames is limited by roughness: mirrors use only the current frame, rough surfaces the most frames.
+// Accumulates noisy raytraced lighting (reflections, or diffuse with DIFFUSE defined) over frames. History is
+// reprojected by the lit surface's position with the previous frame's camera, which smears sharp reflections
+// as the camera moves. So the number of accumulated frames is limited by roughness: mirrors use only the current
+// frame, rough surfaces and diffuse lighting the most frames.
 // History is rejected where depth disagrees and clamped to the current neighbourhood to limit ghosting.
 
-Texture2D<float4> NoisyReflections : register(t0); // alpha: 1 where traced, 0 for sky pixels
+Texture2D<float4> NoisyLighting : register(t0); // alpha: 1 where traced, 0 for sky pixels
 Texture2D<float> DepthTexture : register(t1);
-Texture2D<float4> PrevHistory : register(t2);      // rgb: accumulated reflection, a: history length in frames
+Texture2D<float4> PrevHistory : register(t2);      // rgb: accumulated lighting, a: history length in frames
 Texture2D<float> PrevDepthTexture : register(t3);
-Texture2D<float4> AlbedoRoughnessTexture : register(t4);
+Texture2D<float4> AlbedoRoughnessTexture : register(t4); // unused with DIFFUSE
 
 RWTexture2D<float4> OutHistory : register(u0);
 RWTexture2D<float4> OutFiltered : register(u1);
 
-cbuffer ReflectionsTemporalData : register(b0)
+cbuffer DenoiseTemporalData : register(b0)
 {
     float4x4 PrevVPMatrix;
     float4x4 PrevInvVPMatrix;
@@ -42,7 +43,7 @@ float LoadCurrentViewDepth(int2 pixel)
 
 float4 LoadNoisy(int2 pixel)
 {
-    float4 value = NoisyReflections.Load(int3(ClampPixel(pixel, TargetSize), 0));
+    float4 value = NoisyLighting.Load(int3(ClampPixel(pixel, TargetSize), 0));
     return all(isfinite(value)) ? value : float4(0, 0, 0, 0);
 }
 
@@ -119,7 +120,7 @@ void computeMain(uint3 dtid : SV_DispatchThreadID)
     }
 
     float4 current = LoadNoisy(pixel);
-    float roughness = saturate(AlbedoRoughnessTexture.Load(int3(pixel, 0)).w);
+    float roughness = LoadDenoiseRoughness(AlbedoRoughnessTexture, pixel);
     float maxHistoryLength = lerp(1, MaxHistoryLength, saturate(roughness / max(FullHistoryRoughness, 1e-4)));
 
     float3 worldPos = PixelCenterToWorldPosition(pixel, depth, InvTargetSize);
@@ -133,7 +134,7 @@ void computeMain(uint3 dtid : SV_DispatchThreadID)
     float4 history;
     bool historyValid = ResetHistory == 0 && maxHistoryLength > 1 && SampleHistory(worldPos, depthTolerance, history);
 
-    float3 reflection;
+    float3 lighting;
     float historyLength;
     if (historyValid)
     {
@@ -161,14 +162,14 @@ void computeMain(uint3 dtid : SV_DispatchThreadID)
         float3 clampedHistory = clamp(history.rgb, mean - k_ClampSigma * sigma, mean + k_ClampSigma * sigma);
 
         historyLength = min(history.a + 1, maxHistoryLength);
-        reflection = lerp(clampedHistory, current.rgb, 1.0 / historyLength);
+        lighting = lerp(clampedHistory, current.rgb, 1.0 / historyLength);
     }
     else
     {
         historyLength = 1;
-        reflection = current.rgb;
+        lighting = current.rgb;
     }
 
-    OutHistory[pixel] = float4(reflection, historyLength);
-    OutFiltered[pixel] = float4(reflection, 1);
+    OutHistory[pixel] = float4(lighting, historyLength);
+    OutFiltered[pixel] = float4(lighting, 1);
 }

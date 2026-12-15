@@ -8,10 +8,20 @@
 #include "resources/resources.h"
 #include "graphics/graphics.h"
 
-DeferredLightPass::DeferredLightPass(std::shared_ptr<RaytracingProbes> raytracingProbes, std::shared_ptr<RaytracingReflections> raytracingReflections, std::shared_ptr<ShadowCasterPass> shadowCasterPass) :
+namespace DeferredLightPassLocal
+{
+	enum LightShaderVariant
+	{
+		RAYTRACED_REFLECTIONS = 1 << 0,
+		RAYTRACED_DIFFUSE = 1 << 1,
+	};
+}
+
+DeferredLightPass::DeferredLightPass(std::shared_ptr<RaytracingProbes> raytracingProbes, std::shared_ptr<RaytracingReflections> raytracingReflections, std::shared_ptr<RaytracingDiffuse> raytracingDiffuse, std::shared_ptr<ShadowCasterPass> shadowCasterPass) :
 	m_ShadowCasterPass(std::move(shadowCasterPass)),
 	m_RaytracingProbes(std::move(raytracingProbes)),
-	m_RaytracingReflections(std::move(raytracingReflections))
+	m_RaytracingReflections(std::move(raytracingReflections)),
+	m_RaytracingDiffuse(std::move(raytracingDiffuse))
 {
 	LoadShaders(false);
 
@@ -53,9 +63,17 @@ void DeferredLightPass::Execute(const RenderData& renderData)
 {
 	Profiler::Marker marker("DeferredLightPass::Execute");
 
-    // The reflections pass has already run, so this binds its texture before picking the shader that reads it
+    // The reflections and diffuse passes have already run, so this binds their textures before picking the shader that reads them
     const bool hasRaytracedReflections = m_RaytracingReflections && m_RaytracingReflections->BindResources();
-    const std::shared_ptr<Shader> shader = hasRaytracedReflections ? m_RaytracedReflectionsLightShader : m_LightShader;
+    const bool hasRaytracedDiffuse = m_RaytracingDiffuse && m_RaytracingDiffuse->BindResources();
+
+    int variant = 0;
+    if (hasRaytracedReflections)
+        variant |= DeferredLightPassLocal::RAYTRACED_REFLECTIONS;
+    if (hasRaytracedDiffuse)
+        variant |= DeferredLightPassLocal::RAYTRACED_DIFFUSE;
+
+    const std::shared_ptr<Shader> shader = m_LightShaders[variant];
     if (!shader || !shader->IsValid())
         return;
 
@@ -109,6 +127,14 @@ void DeferredLightPass::Execute(const RenderData& renderData)
 
 void DeferredLightPass::LoadShaders(bool reload)
 {
-    m_LightShader = Resources::LoadShader("core_resources/shaders/deferred_light", { "_REFLECTION", "_RECEIVE_SHADOWS", "DEFERRED_LIGHTING"}, reload);
-    m_RaytracedReflectionsLightShader = Resources::LoadShader("core_resources/shaders/deferred_light", { "_REFLECTION", "_RECEIVE_SHADOWS", "DEFERRED_LIGHTING", "RAYTRACED_REFLECTIONS"}, reload);
+    for (int variant = 0; variant < 4; ++variant)
+    {
+        std::vector<std::string> defines = { "_REFLECTION", "_RECEIVE_SHADOWS", "DEFERRED_LIGHTING" };
+        if (variant & DeferredLightPassLocal::RAYTRACED_REFLECTIONS)
+            defines.emplace_back("RAYTRACED_REFLECTIONS");
+        if (variant & DeferredLightPassLocal::RAYTRACED_DIFFUSE)
+            defines.emplace_back("RAYTRACED_DIFFUSE");
+
+        m_LightShaders[variant] = Resources::LoadShader("core_resources/shaders/deferred_light", defines, reload);
+    }
 }

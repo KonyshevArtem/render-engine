@@ -5,8 +5,8 @@
 Texture2D<float> DepthTexture : register(t0);
 Texture2D<float4> NormalTexture : register(t1);
 Texture2D<float4> AlbedoRoughnessTexture : register(t2);
-// t3-t9 hold global textures, among them the probe atlases that light the hits
-Texture2D<float2> BlueNoise : register(t10);
+// t3-t10 hold global textures, among them the probe atlases that light the hits
+Texture2D<float2> BlueNoise : register(t11);
 
 // One noisy sample per pixel. Alpha is 1 where a reflection was traced and 0 for sky pixels
 RWTexture2D<float4> OutReflections : register(u0);

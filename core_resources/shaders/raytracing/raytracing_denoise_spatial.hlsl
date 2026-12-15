@@ -1,18 +1,20 @@
 #include "raytracing_denoise_common.h"
 
 // One iteration of an edge-aware a-trous filter (5x5 B3-spline kernel, taps StepSize pixels apart).
-// Rough surfaces scatter their reflection rays the widest, so the blur radius grows with roughness:
+// Filters raytraced lighting: reflections, or diffuse with DIFFUSE defined.
+// Rough surfaces scatter their rays the widest, so the blur radius grows with roughness:
 // a pixel takes this iteration's result in full while roughness * BlurRadius covers StepSize, and keeps its
-// input on mirrors. Depth, normal and roughness weights keep the blur on the same surface.
+// input on mirrors. Diffuse lighting is filtered like roughness 1.
+// Depth, normal and roughness weights keep the blur on the same surface.
 
-Texture2D<float4> InputReflections : register(t0); // alpha: 1 where traced, 0 for sky pixels
+Texture2D<float4> InputLighting : register(t0); // alpha: 1 where traced, 0 for sky pixels
 Texture2D<float> DepthTexture : register(t1);
 Texture2D<float4> NormalTexture : register(t2);
-Texture2D<float4> AlbedoRoughnessTexture : register(t3);
+Texture2D<float4> AlbedoRoughnessTexture : register(t3); // unused with DIFFUSE
 
-RWTexture2D<float4> OutReflections : register(u0);
+RWTexture2D<float4> OutLighting : register(u0);
 
-cbuffer ReflectionsSpatialData : register(b0)
+cbuffer DenoiseSpatialData : register(b0)
 {
     uint2 TargetSize;
     int StepSize;
@@ -39,12 +41,12 @@ float3 LoadNormal(int2 pixel)
 
 float LoadRoughness(int2 pixel)
 {
-    return saturate(AlbedoRoughnessTexture.Load(int3(pixel, 0)).w);
+    return LoadDenoiseRoughness(AlbedoRoughnessTexture, pixel);
 }
 
 float4 LoadInput(int2 pixel)
 {
-    float4 value = InputReflections.Load(int3(pixel, 0));
+    float4 value = InputLighting.Load(int3(pixel, 0));
     return all(isfinite(value)) ? value : float4(0, 0, 0, 0);
 }
 
@@ -67,7 +69,7 @@ void computeMain(uint3 dtid : SV_DispatchThreadID)
     float blurAmount = saturate(centerRoughness * BlurRadius / StepSize);
     if (centerDepth < 0 || blurAmount <= 0)
     {
-        OutReflections[pixel] = center;
+        OutLighting[pixel] = center;
         return;
     }
 
@@ -116,9 +118,9 @@ void computeMain(uint3 dtid : SV_DispatchThreadID)
     // The centre tap always has full edge weights, so this only guards against underflow
     if (weightSum <= 1e-6)
     {
-        OutReflections[pixel] = center;
+        OutLighting[pixel] = center;
         return;
     }
 
-    OutReflections[pixel] = float4(lerp(center.rgb, sum / weightSum, blurAmount), center.a);
+    OutLighting[pixel] = float4(lerp(center.rgb, sum / weightSum, blurAmount), center.a);
 }

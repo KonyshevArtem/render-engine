@@ -27,6 +27,7 @@
 #define PROBES_DISTANCES_ATLAS                 t7
 #define PROBES_BLUE_NOISE                      t8
 #define RAYTRACED_REFLECTIONS_TEXTURE          t9
+#define RAYTRACED_DIFFUSE_TEXTURE              t10
 
 #define PROBE_DATA      b4
 #define LIGHTING_DATA   b5

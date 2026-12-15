@@ -43,6 +43,7 @@
 #include "passes/skybox_pass.h"
 #include "raytracing/raytracing_probes.h"
 #include "raytracing/raytracing_reflections.h"
+#include "raytracing/raytracing_diffuse.h"
 #include "arguments.h"
 
 #include <cassert>
@@ -63,6 +64,7 @@ namespace Graphics
     std::shared_ptr<RaytracingPass> s_RaytracingPass;
 	std::shared_ptr<RaytracingProbes> s_RaytracingProbes;
     std::shared_ptr<RaytracingReflections> s_RaytracingReflections;
+    std::shared_ptr<RaytracingDiffuse> s_RaytracingDiffuse;
 
 #if RENDER_ENGINE_EDITOR
     std::shared_ptr<CopyDepthPass> s_CopyDepthPass;
@@ -103,10 +105,11 @@ namespace Graphics
             s_RaytracingPass = std::make_shared<RaytracingPass>(s_RaytracingScene);
 			s_RaytracingProbes = std::make_shared<RaytracingProbes>(s_RaytracingScene);
             s_RaytracingReflections = std::make_shared<RaytracingReflections>(s_RaytracingScene, s_RaytracingProbes, s_ShadowCasterPass);
+            s_RaytracingDiffuse = std::make_shared<RaytracingDiffuse>(s_RaytracingScene, s_RaytracingProbes, s_ShadowCasterPass);
         }
 
 		s_GBufferPass = std::make_shared<GBufferPass>();
-		s_DeferredLightPass = std::make_shared<DeferredLightPass>(s_RaytracingProbes, s_RaytracingReflections, s_ShadowCasterPass);
+		s_DeferredLightPass = std::make_shared<DeferredLightPass>(s_RaytracingProbes, s_RaytracingReflections, s_RaytracingDiffuse, s_ShadowCasterPass);
         s_ForwardRenderPass = std::make_shared<ForwardRenderPass>(s_RaytracingScene);
 		s_SkyboxPass = std::make_shared<SkyboxPass>();
         s_PostProcessPass = std::make_shared<PostProcessPass>();
@@ -261,6 +264,12 @@ namespace Graphics
             SchedulePassPrepare(s_RaytracingReflections, raytracedReflectionsDependencies);
         }
 
+        if (s_RaytracingDiffuse)
+        {
+            const std::shared_ptr<Worker::Task> raytracedDiffuseDependencies[1] = { gBufferPrepareTask };
+            SchedulePassPrepare(s_RaytracingDiffuse, raytracedDiffuseDependencies);
+        }
+
         const std::shared_ptr<Worker::Task> shadowsPrepareTask[1] = { raytracedShadowsPrepareTask };
         SchedulePassPrepare(s_ShadowCasterPass, shadowsPrepareTask);
 
@@ -321,6 +330,8 @@ namespace Graphics
 			s_RaytracingProbes->Execute(s_RenderData);
         if (s_RaytracingReflections)
             s_RaytracingReflections->Execute(s_RenderData);
+        if (s_RaytracingDiffuse)
+            s_RaytracingDiffuse->Execute(s_RenderData);
 		s_DeferredLightPass->Execute(s_RenderData);
 		s_SkyboxPass->Execute(s_RenderData);
         s_ForwardRenderPass->Execute(s_RenderData);

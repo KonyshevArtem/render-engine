@@ -14,6 +14,7 @@ TextureViewerWindow::TextureViewerWindow() :
 	m_MinMaxValues(0, 1),
 	m_LinearizeDepth(false),
 	m_TextureSlice(0),
+	m_TextureMip(0),
 	m_Zoom(1),
 	m_ZoomCenter(0.5f, 0.5f)
 {
@@ -33,6 +34,7 @@ void TextureViewerWindow::DrawTopBar()
 	DrawColorMaskSelector();
 	DrawMinMaxValuesSelector();
 	DrawTextureSliceSelector();
+	DrawTextureMipSelector();
 }
 
 void TextureViewerWindow::DrawTextureSelector()
@@ -146,6 +148,24 @@ void TextureViewerWindow::DrawTextureSliceSelector()
 	TextureViewer::SetTextureSlice(m_TextureSlice);
 }
 
+void TextureViewerWindow::DrawTextureMipSelector()
+{
+	ImGui::PushItemWidth(100);
+
+	ImGui::SameLine();
+	ImGui::InputInt("Mip", &m_TextureMip);
+
+	const int mipCount = TextureViewer::GetSelectedTextureMipCount();
+	if (mipCount > 0 && m_TextureMip > mipCount - 1)
+		m_TextureMip = mipCount - 1;
+	if (m_TextureMip < 0)
+		m_TextureMip = 0;
+
+	ImGui::PopItemWidth();
+
+	TextureViewer::SetTextureMip(m_TextureMip);
+}
+
 void TextureViewerWindow::OnTextureRegistered(const std::string& textureName)
 {
 	m_RegisteredTextures.insert(textureName);
@@ -218,7 +238,7 @@ void TextureViewerWindow::DrawInternal()
 
 	ImGui::EndChild();
 
-	ImGui::Text("Size: %ix%i", texture->GetWidth(), texture->GetHeight());
+	ImGui::Text("Size: %ix%i, Mips: %i", texture->GetWidth(), texture->GetHeight(), TextureViewer::GetSelectedTextureMipCount());
 }
 
 #endif

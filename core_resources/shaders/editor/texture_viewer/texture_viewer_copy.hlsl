@@ -16,7 +16,8 @@ cbuffer Data : register(b0)
 
     uint4 ColorMask;
 
-    uint2 Padding0;
+    uint Mip;
+    uint Padding0;
     uint TextureSlice;
     uint ShouldLinearizeDepth;
 }
@@ -40,9 +41,9 @@ void computeMain(uint3 dtid : SV_DispatchThreadID)
 #endif
 
 #ifdef TEXTURE_2D_ARRAY
-    float4 color = SrcTexture.Load(int4(srcPixel.xy, TextureSlice, 0));
+    float4 color = SrcTexture.Load(int4(srcPixel.xy, TextureSlice, Mip));
 #else
-    float4 color = SrcTexture.Load(int3(srcPixel.xy, 0));
+    float4 color = SrcTexture.Load(int3(srcPixel.xy, Mip));
 #endif
 
     if (all(ColorMask == uint4(0, 0, 0, 1)))

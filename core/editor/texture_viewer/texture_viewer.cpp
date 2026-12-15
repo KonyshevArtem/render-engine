@@ -6,16 +6,21 @@
 #include "vector3/vector3.h"
 #include "resources/resources.h"
 
+#include <algorithm>
+#include <string>
+
 std::string TextureViewer::s_SelectedTextureName;
 Vector4I TextureViewer::s_ColorMask;
 Vector2 TextureViewer::s_MinMaxValues;
 bool TextureViewer::s_LinearizeDepth;
 int TextureViewer::s_TextureSlice = 0;
+int TextureViewer::s_TextureMip = 0;
 std::function<void(const std::string&)> TextureViewer::s_TextureRegisteredCallback = nullptr;
 
-TextureResources TextureViewer::s_SelectedTextureCopy{};
+std::vector<TextureResources> TextureViewer::s_SelectedTextureCopyMips;
+GraphicsBackendTextureDescriptor TextureViewer::s_SelectedTextureCopyDescriptor{};
 std::shared_ptr<Shader> TextureViewer::s_CopyShaders[2];
-std::shared_ptr<GraphicsBuffer> TextureViewer::s_DataBuffer = nullptr;
+std::shared_ptr<RingBuffer> TextureViewer::s_DataBuffer = nullptr;
 FileWatcher TextureViewer::s_FileWatcher;
 
 void TextureViewer::RegisterTexture(const std::shared_ptr<TextureView>& textureView, const std::string& name)
@@ -36,9 +41,9 @@ void TextureViewer::RegisterTexture(const std::shared_ptr<TextureView>& textureV
 		}
 
 		const std::shared_ptr<Texture> texture = textureView->GetTexture();
-		GraphicsBackendTextureDescriptor desc = texture->GetTextureDescriptor();
+		const GraphicsBackendTextureDescriptor& srcDesc = texture->GetTextureDescriptor();
 
-		const std::shared_ptr<Shader> shader = s_CopyShaders[desc.Type == TextureType::TEXTURE_2D_ARRAY ? 1 : 0];
+		const std::shared_ptr<Shader> shader = s_CopyShaders[srcDesc.Type == TextureType::TEXTURE_2D_ARRAY ? 1 : 0];
 		if (!shader || !shader->IsValid())
 			return;
 
@@ -49,53 +54,82 @@ void TextureViewer::RegisterTexture(const std::shared_ptr<TextureView>& textureV
 
 			Vector4I ColorMask;
 
-			Vector2 Padding0;
+			uint32_t Mip;
+			uint32_t Padding0;
 			uint32_t TextureSlice;
 			uint32_t ShouldLinearizeDepth;
 		} data{};
 
 		if (!s_DataBuffer)
 		{
+			// Constant buffer offsets must be 256-byte aligned, each mip dispatch takes one slot
 			GraphicsBackendBufferDescriptor bufferDesc{};
 			bufferDesc.AllowCPUWrites = true;
-			bufferDesc.Size = sizeof(data);
+			bufferDesc.Size = 256 * 16;
 
-			s_DataBuffer = std::make_shared<GraphicsBuffer>(bufferDesc, "TextureViewer/Data");
+			s_DataBuffer = std::make_shared<RingBuffer>(bufferDesc, "TextureViewer/Data");
 		}
-		
-		desc.ReadWrite = true;
-		desc.RenderTarget = false;
-		if (GraphicsBackend::Current()->IsDepthFormat(desc.Format))
-			desc.Format = TextureInternalFormat::R32F;
 
-		if (!s_SelectedTextureCopy.Texture || s_SelectedTextureCopy.Texture->GetTextureDescriptor() != desc)
+		// Copies are always plain 2D: the shader writes to RWTexture2D, slices are picked via TextureSlice
+		GraphicsBackendTextureDescriptor copyDesc{};
+		copyDesc.Type = TextureType::TEXTURE_2D;
+		copyDesc.Width = srcDesc.Width;
+		copyDesc.Height = srcDesc.Height;
+		copyDesc.MipLevels = std::max(srcDesc.MipLevels, 1u);
+		copyDesc.Format = GraphicsBackend::Current()->IsDepthFormat(srcDesc.Format) ? TextureInternalFormat::R32F : srcDesc.Format;
+		copyDesc.Linear = srcDesc.Linear;
+		copyDesc.ReadWrite = true;
+		copyDesc.RenderTarget = false;
+
+		if (s_SelectedTextureCopyMips.empty() || s_SelectedTextureCopyDescriptor != copyDesc)
 		{
-			s_SelectedTextureCopy.Texture = std::make_shared<Texture>(desc, "Texture Viewer Copy");
+			s_SelectedTextureCopyDescriptor = copyDesc;
+			s_SelectedTextureCopyMips.clear();
+			s_SelectedTextureCopyMips.resize(copyDesc.MipLevels);
 
-			GraphicsBackendTextureViewDescriptor viewDesc{};
-			viewDesc.Format = desc.Format;
-			s_SelectedTextureCopy.View = std::make_shared<TextureView>(s_SelectedTextureCopy.Texture, viewDesc, "Texture Viewer Copy View");
+			for (uint32_t mip = 0; mip < copyDesc.MipLevels; ++mip)
+			{
+				GraphicsBackendTextureDescriptor mipDesc = copyDesc;
+				mipDesc.Width = std::max(copyDesc.Width >> mip, 1u);
+				mipDesc.Height = std::max(copyDesc.Height >> mip, 1u);
+				mipDesc.MipLevels = 1;
 
-			viewDesc.ReadWrite = true;
-			s_SelectedTextureCopy.RWView = std::make_shared<TextureView>(s_SelectedTextureCopy.Texture, viewDesc, "Texture Viewer Copy RW View");
+				const std::string mipSuffix = " Mip" + std::to_string(mip);
+
+				TextureResources& mipCopy = s_SelectedTextureCopyMips[mip];
+				mipCopy.Texture = std::make_shared<Texture>(mipDesc, "Texture Viewer Copy" + mipSuffix);
+
+				GraphicsBackendTextureViewDescriptor viewDesc{};
+				viewDesc.Format = mipDesc.Format;
+				mipCopy.View = std::make_shared<TextureView>(mipCopy.Texture, viewDesc, "Texture Viewer Copy View" + mipSuffix);
+
+				viewDesc.ReadWrite = true;
+				mipCopy.RWView = std::make_shared<TextureView>(mipCopy.Texture, viewDesc, "Texture Viewer Copy RW View" + mipSuffix);
+			}
 		}
 
 		GraphicsBackend::Current()->BeginComputePass("Texture Viewer Copy");
 
-		data.Size = Vector2I(texture->GetWidth(), texture->GetHeight());
-		data.ColorMask = s_ColorMask;
-		data.MinMax = s_MinMaxValues;
-		data.TextureSlice = s_TextureSlice;
-		data.ShouldLinearizeDepth = s_LinearizeDepth;
+		for (uint32_t mip = 0; mip < s_SelectedTextureCopyMips.size(); ++mip)
+		{
+			const TextureResources& mipCopy = s_SelectedTextureCopyMips[mip];
 
-		GraphicsBackend::Current()->SetBufferData(s_DataBuffer->GetBackendBuffer(), 0, sizeof(data), &data);
-		GraphicsBackend::Current()->BindConstantBuffer(s_DataBuffer->GetBackendBuffer(), 0, 0, sizeof(data));
+			data.Size = Vector2I(mipCopy.Texture->GetWidth(), mipCopy.Texture->GetHeight());
+			data.ColorMask = s_ColorMask;
+			data.MinMax = s_MinMaxValues;
+			data.Mip = mip;
+			data.TextureSlice = s_TextureSlice;
+			data.ShouldLinearizeDepth = s_LinearizeDepth;
 
-		GraphicsBackend::Current()->BindTexture(textureView->GetBackendTextureView(), 0);
-		GraphicsBackend::Current()->BindRWTexture(s_SelectedTextureCopy.RWView->GetBackendTextureView(), 0);
+			const uint64_t offset = s_DataBuffer->SetData(&data, 0, sizeof(data));
+			GraphicsBackend::Current()->BindConstantBuffer(s_DataBuffer->GetBackendBuffer(), 0, offset, sizeof(data));
 
-		GraphicsBackend::Current()->UseProgram(shader->GetProgram());
-		GraphicsBackend::Current()->Dispatch(data.Size.x, data.Size.y, 1);
+			GraphicsBackend::Current()->BindTexture(textureView->GetBackendTextureView(), 0);
+			GraphicsBackend::Current()->BindRWTexture(mipCopy.RWView->GetBackendTextureView(), 0);
+
+			GraphicsBackend::Current()->UseProgram(shader->GetProgram());
+			GraphicsBackend::Current()->Dispatch(data.Size.x, data.Size.y, 1);
+		}
 
 		GraphicsBackend::Current()->EndComputePass();
 	}
@@ -126,6 +160,11 @@ void TextureViewer::SetTextureSlice(int slice)
 	s_TextureSlice = slice;
 }
 
+void TextureViewer::SetTextureMip(int mip)
+{
+	s_TextureMip = mip;
+}
+
 void TextureViewer::SetTextureRegisteredCallback(std::function<void(const std::string&)> callback)
 {
 	s_TextureRegisteredCallback = std::move(callback);
@@ -133,5 +172,14 @@ void TextureViewer::SetTextureRegisteredCallback(std::function<void(const std::s
 
 std::shared_ptr<TextureView> TextureViewer::GetSelectedTextureCopy()
 {
-	return s_SelectedTextureCopy.View;
+	if (s_SelectedTextureCopyMips.empty())
+		return nullptr;
+
+	const int mip = std::clamp(s_TextureMip, 0, static_cast<int>(s_SelectedTextureCopyMips.size()) - 1);
+	return s_SelectedTextureCopyMips[mip].View;
+}
+
+int TextureViewer::GetSelectedTextureMipCount()
+{
+	return static_cast<int>(s_SelectedTextureCopyMips.size());
 }

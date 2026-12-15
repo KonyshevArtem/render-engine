@@ -29,6 +29,7 @@ private:
     Vector2 m_MinMaxValues;
     bool m_LinearizeDepth;
     int m_TextureSlice;
+    int m_TextureMip;
     float m_Zoom;
     Vector2 m_ZoomCenter;
 
@@ -36,6 +37,7 @@ private:
     void DrawColorMaskSelector();
     void DrawMinMaxValuesSelector();
     void DrawTextureSliceSelector();
+    void DrawTextureMipSelector();
     void OnTextureRegistered(const std::string& textureName);
 };
 

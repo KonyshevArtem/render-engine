@@ -48,7 +48,6 @@ namespace GlobalConstants
 
     enum SamplerIndex
     {
-        RT_REFLECTIONS_SAMPLER = 0,
         RT_BILINEAR = 7,
     };
 }

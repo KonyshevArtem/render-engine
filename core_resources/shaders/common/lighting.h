@@ -50,9 +50,8 @@ TextureCube _ReflectionCube : register(REFLECTION_CUBE);
 SamplerState sampler_ReflectionCube : register(REFLECTION_CUBE_SAMPLER);
 
 #ifdef RAYTRACED_REFLECTIONS
-// Premultiplied by coverage: alpha is 0 where nothing was traced, mips are box filtered
+// Denoised reflections, already blurred by roughness. Alpha is 0 where nothing was traced
 Texture2D<float4> _RaytracedReflections : register(RAYTRACED_REFLECTIONS_TEXTURE);
-SamplerState sampler_RaytracedReflections : register(RAYTRACED_REFLECTIONS_SAMPLER);
 #endif
 
 float lightAttenuation(float distance, float range)
@@ -74,17 +73,12 @@ float3 SampleReflectionCube(float3 direction, float level)
 }
 
 #ifdef RAYTRACED_REFLECTIONS
-// Rougher surfaces read blurrier mips; returns false where the pixel has no traced reflection
-bool SampleRaytracedReflection(uint2 pixelPos, float roughness, out float3 reflection)
+// Returns false where the pixel has no traced reflection
+bool SampleRaytracedReflection(uint2 pixelPos, out float3 reflection)
 {
-    uint width, height, mipCount;
-    _RaytracedReflections.GetDimensions(0, width, height, mipCount);
-
-    float2 uv = (float2(pixelPos) + 0.5) / float2(width, height);
-    float4 premultiplied = _RaytracedReflections.SampleLevel(sampler_RaytracedReflections, uv, roughness * (mipCount - 1));
-
-    reflection = premultiplied.rgb / max(premultiplied.a, 0.0001);
-    return premultiplied.a > 0.0001;
+    float4 traced = _RaytracedReflections.Load(int3(pixelPos, 0));
+    reflection = traced.rgb;
+    return traced.a > 0.5;
 }
 #endif
 
@@ -94,7 +88,7 @@ half3 sampleReflection(float3 normalWS, float3 posWS, float roughness, float3 ca
     #ifdef RAYTRACED_REFLECTIONS
     // The traced texture holds what the opaque surface in the pixel reflects, so it doesn't apply to transparents
     float3 raytracedReflection;
-    if (isOpaque && SampleRaytracedReflection(pixelPos, roughness, raytracedReflection))
+    if (isOpaque && SampleRaytracedReflection(pixelPos, raytracedReflection))
         return raytracedReflection;
     #endif
 

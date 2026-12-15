@@ -4,8 +4,11 @@
 
 Texture2D<float> DepthTexture : register(t0);
 Texture2D<float4> NormalTexture : register(t1);
+Texture2D<float4> AlbedoRoughnessTexture : register(t2);
+// t3-t9 hold global textures, among them the probe atlases that light the hits
+Texture2D<float2> BlueNoise : register(t10);
 
-// Premultiplied by coverage: alpha is 0 for sky pixels, so they don't bleed into the mip chain
+// One noisy sample per pixel. Alpha is 1 where a reflection was traced and 0 for sky pixels
 RWTexture2D<float4> OutReflections : register(u0);
 
 cbuffer RaytracedReflectionsData : register(b0)
@@ -15,8 +18,36 @@ cbuffer RaytracedReflectionsData : register(b0)
 
     float MaxDistance;
     float AlbedoMipLevel;
-    float2 Padding0;
+    // Radius of the cone base, one unit along the mirror direction, for roughness 1
+    float ConeScale;
+    // Width and height of the square BlueNoise texture
+    uint BlueNoiseSize;
+
+    uint2 NoiseOffset;
+    float2 Padding1;
 };
+
+// Picks a direction through a random point of the cone base: a disk of radius coneRadius
+// one unit along the mirror direction. Rays that end up below the surface are mirrored back above it
+float3 SampleReflectionCone(float3 mirrorDirection, float3 normal, float coneRadius, float2 random)
+{
+    float3 up = abs(mirrorDirection.y) < 0.999 ? float3(0, 1, 0) : float3(1, 0, 0);
+    float3 tangent = normalize(cross(up, mirrorDirection));
+    float3 bitangent = cross(mirrorDirection, tangent);
+
+    // sqrt keeps the points uniform over the disk area
+    float radius = coneRadius * sqrt(random.x);
+    float sinPhi, cosPhi;
+    sincos(random.y * 2 * PI, sinPhi, cosPhi);
+
+    float3 direction = normalize(mirrorDirection + (tangent * cosPhi + bitangent * sinPhi) * radius);
+
+    float NdotD = dot(direction, normal);
+    if (NdotD < 0)
+        direction -= 2 * NdotD * normal;
+
+    return direction;
+}
 
 [numthreads(8, 8, 1)]
 void computeMain(uint3 dtid : SV_DispatchThreadID)
@@ -34,6 +65,7 @@ void computeMain(uint3 dtid : SV_DispatchThreadID)
     float2 clipPos = PixelToClipPosition(dtid.xy, InvTargetSize);
     float3 worldPos = ClipToWorldPosition(float3(clipPos, depth), _InvVPMatrix);
     float3 normal = normalize(NormalTexture.Load(int3(dtid.xy, 0)).xyz * 2 - 1);
+    float roughness = saturate(AlbedoRoughnessTexture.Load(int3(dtid.xy, 0)).w);
 
     float3 toCamera = _CameraPosWS - worldPos;
     float cameraDist = length(toCamera);
@@ -41,7 +73,11 @@ void computeMain(uint3 dtid : SV_DispatchThreadID)
 
     // Same normal the deferred pass shades with, so the reflection never points into the surface
     normal = ClampNormalToViewHemisphere(normal, viewDir);
-    float3 direction = reflect(-viewDir, normal);
+    float3 mirrorDirection = reflect(-viewDir, normal);
+
+    float2 random = BlueNoise.Load(int3((dtid.xy + NoiseOffset) % BlueNoiseSize, 0));
+
+    float3 direction = SampleReflectionCone(mirrorDirection, normal, roughness * ConeScale, random);
 
     RayDesc ray;
     ray.Origin = worldPos + normal * cameraDist * 0.002;

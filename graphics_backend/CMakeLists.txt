@@ -82,9 +82,7 @@ add_library(GraphicsBackend
 if (${RENDER_ENGINE_WINDOWS_PLATFORM})
 
     # opengl for windows
-    find_package(GLEW REQUIRED)
-    target_include_directories(GraphicsBackend PUBLIC ${GLEW_INCLUDE_DIRS})
-    target_link_libraries(GraphicsBackend ${GLEW_LIBRARIES} glu32.lib opengl32.lib)
+    target_link_libraries(GraphicsBackend GLEW glu32.lib opengl32.lib)
 
     # dx12 for windows
     target_link_libraries(GraphicsBackend DirectX-Headers DirectX-Guids d3d12.lib dxgi.lib d3dcompiler.lib dxguid.lib NvidiaAftermath Pix FileSystem)

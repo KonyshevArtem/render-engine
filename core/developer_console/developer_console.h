@@ -71,6 +71,7 @@ private:
 	std::vector<std::wstring> m_Prompts;
 	int m_CurrentAutoFillIndex = 0;
 	bool m_FreezePrompts = false;
+	bool m_IsAutoFilling = false;
 
 	bool m_Enabled = false;
 	bool m_WasEnabledLastFrame = false;

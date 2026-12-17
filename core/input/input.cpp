@@ -174,6 +174,11 @@ namespace Input
         return s_CharInputs;
     }
 
+    void ClearCharInputs()
+    {
+        s_CharInputs.clear();
+    }
+
     const std::unordered_map<SpecialKey, KeyboardKeyState>& GetSpecialKeys()
     {
         return s_SpecialKeys;

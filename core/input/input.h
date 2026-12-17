@@ -89,6 +89,7 @@ namespace Input
     void HandleTouch(TouchState state, uint64_t touchId, float x, float y);
 
     const std::unordered_set<wchar_t>& GetCharInputs();
+    void ClearCharInputs();
     const std::unordered_map<SpecialKey, KeyboardKeyState>& GetSpecialKeys();
     bool GetKeyDown(unsigned char key);
     bool GetKeyUp(unsigned char key);

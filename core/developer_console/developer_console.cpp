@@ -33,6 +33,13 @@ void DeveloperConsole::AddFunctionCommand(const std::wstring& command, std::func
 
 void DeveloperConsole::Update()
 {
+	if (Input::GetSpecialKeyDown(Input::SpecialKey::TILDE))
+	{
+		m_Enabled = !m_Enabled;
+		// The toggle key also produces a character, don't let it be typed into the text field
+		Input::ClearCharInputs();
+	}
+
 	if (m_Root)
 	{
 		UpdateUI();
@@ -50,8 +57,6 @@ void DeveloperConsole::Update()
 	else if (m_Enabled)
 		CreateUI();
 
-	if (Input::GetSpecialKeyDown(Input::SpecialKey::TILDE))
-		m_Enabled = !m_Enabled;
 	if (Input::GetSpecialKeyDown(Input::SpecialKey::UP))
 		AutoFillCommand(true);
 	if (Input::GetSpecialKeyDown(Input::SpecialKey::DOWN))
@@ -144,6 +149,13 @@ void DeveloperConsole::HandleCommand(const std::wstring& command)
 
 void DeveloperConsole::UpdatePrompt(const std::wstring& text)
 {
+	// Text was edited by the user, start searching and navigating from scratch
+	if (!m_IsAutoFilling)
+	{
+		m_CurrentAutoFillIndex = 0;
+		m_FreezePrompts = false;
+	}
+
 	if (!m_FreezePrompts)
 	{
 		if (text.empty())
@@ -153,7 +165,8 @@ void DeveloperConsole::UpdatePrompt(const std::wstring& text)
 			return;
 		}
 
-		const std::vector<std::wstring> split = StringSplit::Split(text, ' ');
+		// Commands are stored in lower case
+		const std::vector<std::wstring> split = StringSplit::Split(StringEncodingUtil::ToLower(text), ' ');
 
 		auto CheckCommand = [&](const std::wstring& command)
 			{
@@ -216,6 +229,7 @@ void DeveloperConsole::AutoFillCommand(bool up)
 	if (m_CurrentAutoFillIndex != newAutoFillIndex)
 	{
 		m_CurrentAutoFillIndex = newAutoFillIndex;
+		m_IsAutoFilling = true;
 
 		if (newAutoFillIndex > 0)
 		{
@@ -226,7 +240,8 @@ void DeveloperConsole::AutoFillCommand(bool up)
 		else if (newAutoFillIndex < 0)
 		{
 			m_FreezePrompts = true;
-			const std::wstring& text = m_Prompts[-newAutoFillIndex - 1];
+			// Add a space, so arguments can be typed right away
+			const std::wstring text = m_Prompts[-newAutoFillIndex - 1] + L" ";
 			m_TextField->SetText(text);
 			m_TextField->SetCursorPosition(text.size());
 		}
@@ -235,5 +250,7 @@ void DeveloperConsole::AutoFillCommand(bool up)
 			m_FreezePrompts = false;
 			m_TextField->SetText(L"");
 		}
+
+		m_IsAutoFilling = false;
 	}
 }

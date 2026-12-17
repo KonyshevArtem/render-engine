@@ -28,8 +28,14 @@ void BaseWindow::Draw()
     {
         ImGui::SetNextWindowSize({m_InitialWidth, m_InitialHeight}, ImGuiCond_FirstUseEver);
 
-        ImGuiWindowFlags_ flags = m_TopBar ? ImGuiWindowFlags_MenuBar : ImGuiWindowFlags_None;
-        if (ImGui::Begin(m_Title.c_str(), &m_IsOpened, flags))
+        ImGuiWindowFlags flags = m_TopBar ? ImGuiWindowFlags_MenuBar : ImGuiWindowFlags_None;
+        flags |= GetWindowFlags();
+
+        OnBeforeBegin();
+        const bool visible = ImGui::Begin(m_Title.c_str(), &m_IsOpened, flags);
+        OnAfterBegin();
+
+        if (visible)
         {
             if (m_TopBar && ImGui::BeginMenuBar())
             {

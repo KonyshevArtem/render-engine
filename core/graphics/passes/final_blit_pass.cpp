@@ -9,15 +9,46 @@
 #include "graphics_buffer/graphics_buffer.h"
 #include "mesh/mesh.h"
 #include "resources/resources.h"
+#include "enums/gpu_queue.h"
 
-FinalBlitPass::FinalBlitPass() :
-    RenderPass()
+FinalBlitPass::FinalBlitPass(bool renderToTexture) :
+    RenderPass(),
+    m_RenderToTexture(renderToTexture)
 {
     m_BlitShader = Resources::LoadShader("core_resources/shaders/blit", {});
 }
 
+void FinalBlitPass::SetRenderToTexture(bool renderToTexture)
+{
+    m_RenderToTexture = renderToTexture;
+}
+
 void FinalBlitPass::Prepare(RenderData& renderData)
 {
+    if (!m_RenderToTexture)
+    {
+        m_Target.Clear();
+        return;
+    }
+
+    const uint32_t width = static_cast<uint32_t>(renderData.Viewport.x);
+    const uint32_t height = static_cast<uint32_t>(renderData.Viewport.y);
+    if (m_Target.Texture && m_Target.Texture->GetWidth() == width && m_Target.Texture->GetHeight() == height)
+        return;
+
+    GraphicsBackendTextureDescriptor descriptor;
+    descriptor.Type = TextureType::TEXTURE_2D;
+    descriptor.Format = TextureInternalFormat::RGBA8;
+    descriptor.Width = width;
+    descriptor.Height = height;
+    descriptor.Linear = true;
+    descriptor.RenderTarget = true;
+
+    GraphicsBackendTextureViewDescriptor viewDescriptor{};
+    viewDescriptor.Format = descriptor.Format;
+
+    m_Target.Texture = std::make_shared<Texture>(descriptor, "FinalBlitRT");
+    m_Target.View = std::make_shared<TextureView>(m_Target.Texture, viewDescriptor, "FinalBlitRT_View");
 }
 
 void FinalBlitPass::Execute(const RenderData& renderData)
@@ -27,9 +58,18 @@ void FinalBlitPass::Execute(const RenderData& renderData)
     if (!m_BlitShader || !m_BlitShader->IsValid())
 		return;
 
-    const GraphicsBackendRenderTargetDescriptor colorBackbufferDesc = GraphicsBackendRenderTargetDescriptor::ColorBackbuffer();
+    const bool renderToTexture = m_RenderToTexture && m_Target.Texture;
 
-    GraphicsBackend::Current()->AttachRenderTarget(colorBackbufferDesc);
+    GraphicsBackendRenderTargetDescriptor colorTargetDesc = GraphicsBackendRenderTargetDescriptor::ColorBackbuffer();
+    if (renderToTexture)
+    {
+        colorTargetDesc = {};
+        colorTargetDesc.Attachment = FramebufferAttachment::COLOR_ATTACHMENT0;
+        colorTargetDesc.Texture = m_Target.Texture->GetBackendTexture();
+        colorTargetDesc.LoadAction = LoadAction::DONT_CARE;
+    }
+
+    GraphicsBackend::Current()->AttachRenderTarget(colorTargetDesc);
     GraphicsBackend::Current()->AttachRenderTarget(GraphicsBackendRenderTargetDescriptor::EmptyDepth());
 
     GraphicsBackend::Current()->BeginRenderPass("Final Blit Pass");
@@ -44,4 +84,8 @@ void FinalBlitPass::Execute(const RenderData& renderData)
         GraphicsBackend::Current()->DrawElements(fullscreenMesh->GetGraphicsBackendGeometry(), fullscreenMesh->GetPrimitiveType(), fullscreenMesh->GetElementsCount(), fullscreenMesh->GetIndicesDataType());
     }
     GraphicsBackend::Current()->EndRenderPass();
+
+    // The target is sampled outside of the engine's resource tracking (e.g. by ImGui), so leave it readable
+    if (renderToTexture)
+        GraphicsBackend::Current()->TransitionTexture(m_Target.Texture->GetBackendTexture(), ResourceState::ALL_SHADER_RESOURCE, GPUQueue::RENDER);
 }

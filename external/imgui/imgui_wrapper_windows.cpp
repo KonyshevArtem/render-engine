@@ -7,6 +7,7 @@
 #include "imgui_impl_opengl3.h"
 #include "imgui_impl_dx12.h"
 #include "graphics_backend_api.h"
+#include "types/graphics_backend_render_target_descriptor.h"
 
 #include <windows.h>
 #include <string>
@@ -110,6 +111,9 @@ namespace ImGuiWrapper
 
         ImGuiWrapperCommon::Render();
 
+        // The game view is drawn by ImGui as an image, so ImGui owns the whole backbuffer
+        GraphicsBackend::Current()->AttachRenderTarget(GraphicsBackendRenderTargetDescriptor::ColorBackbuffer(LoadAction::CLEAR));
+        GraphicsBackend::Current()->AttachRenderTarget(GraphicsBackendRenderTargetDescriptor::EmptyDepth());
         GraphicsBackend::Current()->BeginRenderPass("ImGui");
         
         if (s_Backend == GraphicsBackendName::OPENGL)

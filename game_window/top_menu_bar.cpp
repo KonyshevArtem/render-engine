@@ -7,6 +7,7 @@
 #include "windows/graphics_settings_window.h"
 #include "windows/profiler_window.h"
 #include "windows/texture_viewer_window.h"
+#include "windows/game_window.h"
 #include "graphics_backend_api.h"
 
 namespace TopMenuBarLocal
@@ -31,6 +32,9 @@ void DrawWindowsMenu()
 {
     if (ImGui::BeginMenu("Windows"))
     {
+        if (ImGui::MenuItem("Game View"))
+	        WindowManager::Create<GameWindow>();
+
         if (ImGui::MenuItem("Scene Hierarchy"))
 	        WindowManager::Create<SceneHierarchyWindow>();
 

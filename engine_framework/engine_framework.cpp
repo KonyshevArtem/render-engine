@@ -1,5 +1,5 @@
 #include "engine_framework.h"
-#include "game_window.h"
+#include "engine_view.h"
 #include "graphics/graphics.h"
 #include "input/input.h"
 #include "scene/scene.h"
@@ -16,11 +16,11 @@
 #include "ui/ui_manager.h"
 #include "developer_console/developer_console.h"
 
-GameWindow* window = nullptr;
+EngineView* engineView = nullptr;
 
 bool ImGuiHasInput()
 {
-    return window && window->CaptureKeyboard();
+    return engineView && engineView->CaptureKeyboard();
 }
 
 void PrepareFrame(int width, int height)
@@ -60,7 +60,7 @@ void EngineFramework::Initialize(void* fileSystemData, void* graphicsBackendInit
     ImGuiWrapper::Init();
     Worker::Init();
 
-    window = new GameWindow();
+    engineView = new EngineView();
 
     Graphics::Init();
     Time::Init();
@@ -86,7 +86,7 @@ void EngineFramework::Initialize(void* fileSystemData, void* graphicsBackendInit
 
 void EngineFramework::TickMainLoop(int width, int height)
 {
-    if (window)
+    if (engineView)
     {
         GraphicsBackend::Current()->IncrementFrameNumber();
 
@@ -98,6 +98,8 @@ void EngineFramework::TickMainLoop(int width, int height)
             GraphicsBackend::Current()->InitNewFrame();
         }
 
+        // Render at the size the main game window had last frame, if the game is shown inside one
+        engineView->GetRenderSize(width, height);
         PrepareFrame(width, height);
 
         {
@@ -113,7 +115,7 @@ void EngineFramework::TickMainLoop(int width, int height)
         RenderFrame();
         CleanupFrame();
 
-        window->Render();
+        engineView->Render();
 
         {
             Profiler::Marker _("GraphicsBackend::Flush");
@@ -135,12 +137,12 @@ void EngineFramework::TickMainLoop(int width, int height)
 
 bool EngineFramework::ShouldCloseWindow()
 {
-    return window && window->ShouldCloseWindow();
+    return engineView && engineView->ShouldCloseWindow();
 }
 
 void EngineFramework::Shutdown()
 {
-    delete window;
+    delete engineView;
 
     Scene::Unload();
     Resources::UnloadAllResources();
@@ -152,12 +154,21 @@ void EngineFramework::Shutdown()
 
 void EngineFramework::ProcessMouseClick(int mouseButton, bool pressed)
 {
-        Input::HandleMouseClick(static_cast<Input::MouseButton>(mouseButton), pressed);
+    const Input::MouseButton button = static_cast<Input::MouseButton>(mouseButton);
+
+    // Clicks on editor windows don't reach the game. Releases do, if the press did, so buttons don't get stuck
+    if (pressed && engineView && engineView->CaptureMouse())
+        return;
+    if (!pressed && !Input::GetMouseButton(button))
+        return;
+
+    Input::HandleMouseClick(button, pressed);
 }
 
 void EngineFramework::ProcessMouseMove(float x, float y)
 {
-        Input::HandleMouseMove(x, y);
+    const Vector2 position = engineView ? engineView->ToGamePosition(x, y) : Vector2(x, y);
+    Input::HandleMouseMove(position.x, position.y);
 }
 
 void EngineFramework::ProcessKeyPress(char key, bool pressed)

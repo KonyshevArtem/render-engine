@@ -22,6 +22,12 @@ protected:
     virtual void DrawTopBar(){};
     virtual void DrawInternal() = 0;
 
+    // Extra ImGuiWindowFlags for this window
+    virtual int GetWindowFlags() const { return 0; }
+    // Called around ImGui::Begin, whether or not the window is visible. Style pushed in OnBeforeBegin should be popped in OnAfterBegin
+    virtual void OnBeforeBegin(){};
+    virtual void OnAfterBegin(){};
+
     int m_Id;
 
 private:

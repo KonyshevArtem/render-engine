@@ -1,6 +1,5 @@
-#include "imgui_internal.h"
 #ifdef ENABLE_IMGUI
-
+#include "imgui_internal.h"
 #include "texture_viewer_window.h"
 #include "imgui.h"
 #include "graphics_backend_api.h"

@@ -48,7 +48,7 @@ namespace ImGuiWrapper
     void Render()
     {
         MTL::RenderPassDescriptor* descriptor = s_View->currentRenderPassDescriptor();
-        descriptor->colorAttachments()->object(0)->setLoadAction(MTL::LoadActionLoad);
+        descriptor->colorAttachments()->object(0)->setLoadAction(MTL::LoadActionClear);
 
         MTL::CommandBuffer* commandBuffer = s_RenderQueue->commandBuffer();
         MTL::RenderCommandEncoder* commandEncoder = commandBuffer->renderCommandEncoder(descriptor);

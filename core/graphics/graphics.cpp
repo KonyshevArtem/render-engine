@@ -80,6 +80,7 @@ namespace Graphics
     std::vector<std::shared_ptr<RenderPass>> s_RenderPasses;
     std::shared_ptr<Worker::Task> s_PrepareTask;
     bool s_SynchronousGraphicsPrepare = false;
+    bool s_RenderToTexture = false;
 
     std::shared_ptr<RaytracingScene> s_RaytracingScene;
 
@@ -114,7 +115,7 @@ namespace Graphics
 		s_SkyboxPass = std::make_shared<SkyboxPass>();
         s_PostProcessPass = std::make_shared<PostProcessPass>();
         s_UIRenderPass = std::make_shared<UIRenderPass>();
-        s_FinalBlitPass = std::make_shared<FinalBlitPass>();
+        s_FinalBlitPass = std::make_shared<FinalBlitPass>(s_RenderToTexture);
 #if RENDER_ENGINE_EDITOR
         s_ShadowMapDebugPass = std::make_shared<ShadowMapDebugPass>();
         s_3DGizmosPass = std::make_shared<GizmosPass>(GizmosPass::Mode::GIZMOS_3D);
@@ -403,5 +404,17 @@ namespace Graphics
     bool IsPrepareSynchronous()
     {
         return s_SynchronousGraphicsPrepare;
+    }
+
+    void SetRenderToTexture(bool renderToTexture)
+    {
+        s_RenderToTexture = renderToTexture;
+        if (s_FinalBlitPass)
+            s_FinalBlitPass->SetRenderToTexture(renderToTexture);
+    }
+
+    std::shared_ptr<TextureView> GetFinalTextureView()
+    {
+        return s_FinalBlitPass ? s_FinalBlitPass->GetTarget().View : nullptr;
     }
 } // namespace Graphics

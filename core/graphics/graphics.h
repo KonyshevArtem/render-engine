@@ -6,6 +6,7 @@
 #include <vector>
 
 struct Matrix4x4;
+class TextureView;
 
 namespace Graphics
 {
@@ -19,6 +20,11 @@ namespace Graphics
     Matrix4x4 GetGPUProjectionMatrix(const Matrix4x4& projectionMatrix);
 
     bool IsPrepareSynchronous();
+
+    // Renders the final image into an offscreen texture instead of the backbuffer, e.g. to show it in an editor window
+    void SetRenderToTexture(bool renderToTexture);
+    // The texture the last frame was rendered into, or null when rendering to the backbuffer
+    std::shared_ptr<TextureView> GetFinalTextureView();
 }; // namespace Graphics
 
 #endif //RENDER_ENGINE_GRAPHICS_H

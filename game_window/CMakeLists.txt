@@ -1,14 +1,16 @@
 add_library(
         GameWindow
         STATIC
-        game_window.cpp
-        game_window.h
+        engine_view.cpp
+        engine_view.h
         top_menu_bar.cpp
         top_menu_bar.h
         pix_capture_popup.cpp
         pix_capture_popup.h
         windows/base_window.cpp
         windows/base_window.h
+        windows/game_window.cpp
+        windows/game_window.h
         windows/debug_console_window.cpp
         windows/debug_console_window.h
         windows/windows_id_pool.cpp

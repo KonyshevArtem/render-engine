@@ -58,27 +58,6 @@ Required for compiling Android builds. Comes packaged with CLion or can be downl
 * Add Ninja bin path to `PATH` environment variable
   * Example: `setx PATH %PATH%;C:\Program Files\JetBrains\CLion 2023.3.6\bin\ninja\win\x64`
 
-### OpenGL
-
-GLEW is required for Windows builds.
-
-  * Download [GLEW binaries](http://glew.sourceforge.net/index.html)
-  * Place DLL files to `C:\Windows\System32` directory
-  * Add paths to header files and lib directories to `CMAKE_PREFIX_PATH`
-    * Example: `setx CMAKE_PREFIX_PATH %CMAKE_PREFIX_PATH%;C:\Workspace\glew-2.1.0-win32\glew-2.1.0\include;C:\Workspace\glew-2.1.0-win32\glew-2.1.0\lib\Release\x64;`
-
-### DXC
-
-Required for compiling shaders for all platforms.
-
-* OSX
-  * No additional actions needed, library is already provided
-
-* Windows
-  * Static lib is already provided, but DLL must be provided as well
-  * Download a release from [DXC GitHub](https://github.com/microsoft/DirectXShaderCompiler)
-  * Place DLL files to `C:\Windows\System32`
-
 ## How to build
 
 First, initialize all git submodules

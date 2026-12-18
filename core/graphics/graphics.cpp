@@ -18,6 +18,7 @@
 #include "mesh/mesh.h"
 #include "passes/final_blit_pass.h"
 #include "editor/selection_outline/selection_outline_pass.h"
+#include "editor/object_pick/object_pick_pass.h"
 #include "graphics_settings.h"
 #include "types/graphics_backend_sampler_info.h"
 #include "types/graphics_backend_render_target_descriptor.h"
@@ -71,6 +72,7 @@ namespace Graphics
     std::shared_ptr<GizmosPass> s_3DGizmosPass;
     std::shared_ptr<GizmosPass> s_2DGizmosPass;
     std::shared_ptr<SelectionOutlinePass> s_SelectionOutlinePass;
+    std::shared_ptr<ObjectPickPass> s_ObjectPickPass;
     std::shared_ptr<ShadowMapDebugPass> s_ShadowMapDebugPass;
 #endif
 
@@ -121,6 +123,7 @@ namespace Graphics
         s_3DGizmosPass = std::make_shared<GizmosPass>(GizmosPass::Mode::GIZMOS_3D);
         s_2DGizmosPass = std::make_shared<GizmosPass>(GizmosPass::Mode::GIZMOS_2D);
         s_SelectionOutlinePass = std::make_shared<SelectionOutlinePass>();
+        s_ObjectPickPass = std::make_shared<ObjectPickPass>();
 #endif
     }
 
@@ -159,6 +162,7 @@ namespace Graphics
         s_3DGizmosPass = nullptr;
         s_2DGizmosPass = nullptr;
         s_SelectionOutlinePass = nullptr;
+        s_ObjectPickPass = nullptr;
         s_ShadowMapDebugPass = nullptr;
 #endif
     }
@@ -298,6 +302,11 @@ namespace Graphics
         
         SchedulePassPrepare(s_SelectionOutlinePass, {});
         SchedulePassPrepare(s_ShadowMapDebugPass, {});
+
+        // Picking renders the scene once more, so it is prepared and executed only on frames with a click
+        s_ObjectPickPass->UpdatePickRequest();
+        if (s_ObjectPickPass->HasPickRequest())
+            SchedulePassPrepare(s_ObjectPickPass, {});
 #endif
 
         if (s_SynchronousGraphicsPrepare)
@@ -339,19 +348,26 @@ namespace Graphics
 #if RENDER_ENGINE_EDITOR
         s_ShadowMapDebugPass->Execute(s_RenderData);
         s_3DGizmosPass->Execute(s_RenderData);
-        s_SelectionOutlinePass->Execute(s_RenderData);
         if (s_RaytracingPass)
             s_RaytracingPass->ExecutePrimaryRaysDebug(s_RenderData);
         if (s_RaytracingProbes)
 			s_RaytracingProbes->ExecuteDebug(s_RenderData);
 #endif
         s_PostProcessPass->Execute(s_RenderData);
+#if RENDER_ENGINE_EDITOR
+        s_SelectionOutlinePass->Execute(s_RenderData);
+#endif
         s_UIRenderPass->Execute(s_RenderData);
 #if RENDER_ENGINE_EDITOR
         s_2DGizmosPass->Execute(s_RenderData);
 #endif
         s_FinalBlitPass->Execute(s_RenderData);
 
+#if RENDER_ENGINE_EDITOR
+        // Last, because it waits for the GPU to read the picked id back
+        if (s_ObjectPickPass->HasPickRequest())
+            s_ObjectPickPass->Execute(s_RenderData);
+#endif
     }
 
     int GetScreenWidth()

@@ -24,6 +24,20 @@ namespace WinMain_Local
         {VK_DOWN, 12},
         {VK_OEM_3, 13}
     };
+
+    // Key messages report Shift and Ctrl without saying which side, so tell them apart for the special keys map
+    WPARAM ToSidedVirtualKey(WPARAM virtualKey, LPARAM lParam)
+    {
+        switch (virtualKey)
+        {
+            case VK_SHIFT:
+                return MapVirtualKey((lParam >> 16) & 0xFF, MAPVK_VSC_TO_VK_EX);
+            case VK_CONTROL:
+                return (lParam & (1 << 24)) != 0 ? VK_RCONTROL : VK_LCONTROL;
+            default:
+                return virtualKey;
+        }
+    }
 }
 
 LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam)
@@ -72,8 +86,9 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
         case WM_KEYUP:
         {
             const bool isPressed = message == WM_KEYDOWN;
-            if (WinMain_Local::s_SpecialKeysMap.contains(wParam))
-                EngineFramework::ProcessSpecialKey(WinMain_Local::s_SpecialKeysMap[wParam], isPressed);
+            const WPARAM virtualKey = WinMain_Local::ToSidedVirtualKey(wParam, lParam);
+            if (WinMain_Local::s_SpecialKeysMap.contains(virtualKey))
+                EngineFramework::ProcessSpecialKey(WinMain_Local::s_SpecialKeysMap[virtualKey], isPressed);
             else
                 EngineFramework::ProcessKeyPress(static_cast<char>(wParam), isPressed);
             return 0;

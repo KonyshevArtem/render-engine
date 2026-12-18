@@ -9,4 +9,25 @@ std::unordered_set<std::shared_ptr<GameObject>> &Hierarchy::GetSelectedGameObjec
     return selectedGameObjects;
 }
 
+void Hierarchy::SelectGameObject(const std::shared_ptr<GameObject>& gameObject, bool additive)
+{
+    std::unordered_set<std::shared_ptr<GameObject>>& selectedGameObjects = GetSelectedGameObjects();
+
+    if (!additive)
+    {
+        selectedGameObjects.clear();
+        if (gameObject)
+            selectedGameObjects.insert(gameObject);
+        return;
+    }
+
+    if (!gameObject)
+        return;
+
+    if (selectedGameObjects.contains(gameObject))
+        selectedGameObjects.erase(gameObject);
+    else
+        selectedGameObjects.insert(gameObject);
+}
+
 #endif

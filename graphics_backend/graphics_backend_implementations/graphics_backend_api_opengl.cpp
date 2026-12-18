@@ -592,7 +592,12 @@ GraphicsBackendBuffer GraphicsBackendOpenGL::CreateBuffer(const GraphicsBackendB
 {
     InitContext();
 
-    const GLbitfield bufferFlags = descriptor.AllowCPUWrites ? GL_MAP_WRITE_BIT | GL_MAP_PERSISTENT_BIT | GL_MAP_COHERENT_BIT : 0;
+    GLbitfield mapFlags = descriptor.AllowCPUWrites ? GL_MAP_WRITE_BIT | GL_MAP_PERSISTENT_BIT | GL_MAP_COHERENT_BIT : 0;
+    if (descriptor.AllowCPUReads)
+        mapFlags |= GL_MAP_READ_BIT;
+
+    // Readback buffers are better kept in CPU memory
+    const GLbitfield bufferFlags = descriptor.AllowCPUReads ? mapFlags | GL_CLIENT_STORAGE_BIT : mapFlags;
 
     GLuint glBuffer;
     glGenBuffers(1, &glBuffer);
@@ -605,7 +610,7 @@ GraphicsBackendBuffer GraphicsBackendOpenGL::CreateBuffer(const GraphicsBackendB
 
     OpenGLLocal::BufferData* bufferData = new OpenGLLocal::BufferData();
     bufferData->GLBuffer = glBuffer;
-    bufferData->Data = descriptor.AllowCPUWrites ? static_cast<uint8_t*>(glMapBufferRange(GL_SHADER_STORAGE_BUFFER, 0, descriptor.Size, bufferFlags)) : nullptr;
+    bufferData->Data = descriptor.AllowCPUWrites ? static_cast<uint8_t*>(glMapBufferRange(GL_SHADER_STORAGE_BUFFER, 0, descriptor.Size, mapFlags)) : nullptr;
 
     GraphicsBackendBuffer buffer{};
     buffer.Buffer = reinterpret_cast<uint64_t>(bufferData);
@@ -711,6 +716,9 @@ void GraphicsBackendOpenGL::CopyBufferSubData(const GraphicsBackendBuffer& sourc
 {
     const OpenGLLocal::BufferData* sourceBufferData = reinterpret_cast<OpenGLLocal::BufferData*>(source.Buffer);
     const OpenGLLocal::BufferData* destinationBufferData = reinterpret_cast<OpenGLLocal::BufferData*>(destination.Buffer);
+
+    // Make shader storage writes from earlier dispatches visible to the copy
+    glMemoryBarrier(GL_BUFFER_UPDATE_BARRIER_BIT);
 
     glBindBuffer(GL_COPY_READ_BUFFER, sourceBufferData->GLBuffer);
     glBindBuffer(GL_COPY_WRITE_BUFFER, destinationBufferData->GLBuffer);
@@ -1077,6 +1085,40 @@ void GraphicsBackendOpenGL::CopyTextureToTexture(const GraphicsBackendTexture &s
     }
 
     glBlitFramebuffer(sourceX, sourceX, sourceX + width, sourceY + height, destinationX, destinationY, destinationX + width, destinationY + height, mask, GL_NEAREST);
+}
+
+bool GraphicsBackendOpenGL::ReadbackBuffer(const GraphicsBackendBuffer& buffer, uint32_t offset, uint32_t size, void* outData)
+{
+    if (offset + size > buffer.Size)
+    {
+        Debug::LogErrorFormat("[GraphicsBackend] ReadbackBuffer range {}-{} is out of the buffer size {}", offset, offset + size, buffer.Size);
+        return false;
+    }
+
+    const OpenGLLocal::BufferData* bufferData = reinterpret_cast<OpenGLLocal::BufferData*>(buffer.Buffer);
+
+    // A persistently mapped buffer isn't synchronized by GL, so wait for all submitted work explicitly
+    if (bufferData->Data)
+    {
+        glFinish();
+        memcpy(outData, bufferData->Data + offset, size);
+        return true;
+    }
+
+    // Mapping for reading waits for the GPU writes to the buffer, including buffer copies
+    glBindBuffer(GL_COPY_READ_BUFFER, bufferData->GLBuffer);
+    const void* mapped = glMapBufferRange(GL_COPY_READ_BUFFER, offset, size, GL_MAP_READ_BIT);
+    if (!mapped)
+    {
+        glBindBuffer(GL_COPY_READ_BUFFER, 0);
+        Debug::LogError("[GraphicsBackend] ReadbackBuffer failed to map the buffer. Was it created with AllowCPUReads?");
+        return false;
+    }
+
+    memcpy(outData, mapped, size);
+    glUnmapBuffer(GL_COPY_READ_BUFFER);
+    glBindBuffer(GL_COPY_READ_BUFFER, 0);
+    return true;
 }
 
 void GraphicsBackendOpenGL::PushDebugGroup(const std::string& name, GPUQueue queue)

@@ -69,22 +69,7 @@ void HandleSelect(const std::shared_ptr<GameObject> &go, std::unordered_set<std:
     }
     else if (isClicked)
     {
-        if (ImGui::GetIO().KeyCtrl)
-        {
-            if (selectedGameObjects.contains(go))
-            {
-                selectedGameObjects.erase(go);
-            }
-            else
-            {
-                selectedGameObjects.insert(go);
-            }
-        }
-        else
-        {
-            selectedGameObjects.clear();
-            selectedGameObjects.insert(go);
-        }
+        Hierarchy::SelectGameObject(go, ImGui::GetIO().KeyCtrl);
     }
 }
 

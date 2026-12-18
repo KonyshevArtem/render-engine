@@ -69,6 +69,11 @@ namespace Input
         s_PendingTouches.clear();
     }
 
+    bool IsModifierKey(SpecialKey specialKey)
+    {
+        return specialKey == SpecialKey::LEFT_SHIFT || specialKey == SpecialKey::RIGHT_SHIFT || specialKey == SpecialKey::LEFT_CTRL || specialKey == SpecialKey::RIGHT_CTRL;
+    }
+
     void Update(bool receiveInput)
     {
         s_MouseDelta = s_OldMousePosition - s_MousePosition;
@@ -80,14 +85,14 @@ namespace Input
         }
         else
         {
+            // Mouse buttons and modifier keys are kept: clicks on editor windows are filtered out as they arrive,
+            // so a click, or a Ctrl+click, that moves focus from an editor window into the game still counts.
+            // Key releases always arrive, so nothing kept stays held
             s_Touches.clear();
             s_PendingTouches.clear();
             s_KeyboardKeys.clear();
-            s_SpecialKeys.clear();
+            std::erase_if(s_SpecialKeys, [](const auto& pair) { return !IsModifierKey(pair.first); });
             s_CharInputs.clear();
-            s_MouseButtonBits = 0;
-            s_MouseButtonDownBits = 0;
-            s_MouseButtonUpBits = 0;
         }
     }
 
@@ -214,6 +219,12 @@ namespace Input
     {
         const auto& it = s_SpecialKeys.find(specialKey);
         return it != s_SpecialKeys.end() && it->second.IsDown();
+    }
+
+    bool GetSpecialKey(SpecialKey specialKey)
+    {
+        const auto& it = s_SpecialKeys.find(specialKey);
+        return it != s_SpecialKeys.end() && it->second.IsPressed();
     }
 
     bool GetTouch(uint64_t touchId, Touch& outTouch)

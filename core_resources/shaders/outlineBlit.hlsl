@@ -34,19 +34,25 @@ Varyings vertexMain(Attributes attributes)
     return vars;
 }
 
-half4 fragmentMain(Varyings vars) : SV_Target
+float4 fragmentMain(Varyings vars) : SV_Target
 {
-    half a0 = _BlitTexture.Sample(sampler_BlitTexture, vars.Uv + _InvTextureSize * float2(2, 0)).r;
-    half a1 = _BlitTexture.Sample(sampler_BlitTexture, vars.Uv + _InvTextureSize * float2(-2, 0)).r;
-    half a2 = _BlitTexture.Sample(sampler_BlitTexture, vars.Uv + _InvTextureSize * float2(0, 2)).r;
-    half a3 = _BlitTexture.Sample(sampler_BlitTexture, vars.Uv + _InvTextureSize * float2(0, -2)).r;
-    half maxAlpha = max(a0, max(a1, max(a2, a3)));
-    maxAlpha = maxAlpha > half(0.01) ? 1 : 0;
+    float a0 = _BlitTexture.Sample(sampler_BlitTexture, vars.Uv + _InvTextureSize * float2(2, 0)).r;
+    float a1 = _BlitTexture.Sample(sampler_BlitTexture, vars.Uv + _InvTextureSize * float2(-2, 0)).r;
+    float a2 = _BlitTexture.Sample(sampler_BlitTexture, vars.Uv + _InvTextureSize * float2(0, 2)).r;
+    float a3 = _BlitTexture.Sample(sampler_BlitTexture, vars.Uv + _InvTextureSize * float2(0, -2)).r;
+    float maxAlpha = max(a0, max(a1, max(a2, a3)));
+    maxAlpha = maxAlpha > 0.01 ? 1 : 0;
 
-    half alpha = _BlitTexture.Sample(sampler_BlitTexture, vars.Uv).r > 0.01h ? 1 : 0;
-    half diff = max(maxAlpha - alpha, 0.0h);
-    if (diff < 0.01h)
+    float center = _BlitTexture.Sample(sampler_BlitTexture, vars.Uv).r;
+    float alpha = center > 0.01 ? 1 : 0;
+    float diff = max(maxAlpha - alpha, 0.0);
+    if (diff < 0.01)
         discard;
 
-    return half4(_Color);
+    float4 color = _Color;
+    // The silhouette is 0.5 where the selected object is hidden, so outlines of hidden parts come out dimmer
+    if (a0 < 0.75 && a1 < 0.75 && a2 < 0.75 && a3 < 0.75)
+        color.rgb *= 0.5;
+    
+    return color;
 }

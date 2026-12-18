@@ -30,10 +30,12 @@ void CheckTexture(TextureResources& textureResources, uint32_t width, uint32_t h
         descriptor.Width = width;
         descriptor.Height = height;
         descriptor.RenderTarget = true;
-        descriptor.Format = TextureInternalFormat::RGBA8;
+        descriptor.Linear = true;
+        descriptor.Format = TextureInternalFormat::R16F;
 
         textureResources.Texture = std::make_shared<Texture>(descriptor, "SilhouetteRT");
         textureResources.Texture->SetWrapMode(TextureWrapMode::CLAMP_TO_EDGE);
+        textureResources.Texture->SetFilteringMode(TextureFilteringMode::NEAREST);
 
 		GraphicsBackendTextureViewDescriptor viewDescriptor{};
 		viewDescriptor.Format = descriptor.Format;
@@ -101,6 +103,8 @@ void SelectionOutlinePass::Execute(const RenderData& renderData)
         {
             Profiler::GPUMarker gpuMarker("Selection Outline Pass");
 
+            // The silhouette shader marks the parts that other objects cover
+            GraphicsBackend::Current()->BindTexture(renderData.CameraDepthTarget.View->GetBackendTextureView(), 0);
             m_SelectedObjectsQueue.Draw();
         }
         GraphicsBackend::Current()->EndRenderPass();
@@ -132,7 +136,7 @@ void SelectionOutlinePass::Execute(const RenderData& renderData)
 
         const std::shared_ptr<Mesh> fullscreenMesh = Mesh::GetFullscreenMesh();
 
-        const GraphicsBackendRenderTargetDescriptor colorTarget{ FramebufferAttachment::COLOR_ATTACHMENT0, renderData.CameraColorTarget.Texture->GetBackendTexture(), LoadAction::LOAD, StoreAction::STORE };
+        const GraphicsBackendRenderTargetDescriptor colorTarget{ FramebufferAttachment::COLOR_ATTACHMENT0, renderData.PostProcessedTarget.Texture->GetBackendTexture(), LoadAction::LOAD, StoreAction::STORE };
         GraphicsBackend::Current()->AttachRenderTarget(colorTarget);
 
         GraphicsBackend::Current()->BeginRenderPass("Selection Blit Pass");

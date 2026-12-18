@@ -96,6 +96,8 @@ namespace Input
     bool GetKey(unsigned char key);
 
     bool GetSpecialKeyDown(SpecialKey specialKey);
+    // True while the key is held
+    bool GetSpecialKey(SpecialKey specialKey);
 
     bool GetTouch(uint64_t touchId, Touch& outTouch);
     const std::vector<Touch>& GetTouches();

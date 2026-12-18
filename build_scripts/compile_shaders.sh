@@ -104,6 +104,7 @@ Compile gizmos _INSTANCING
 Compile gizmos _INSTANCING,_FRUSTUM_GIZMO
 
 Compile editor/shadowCascadeVisualize
+Compile editor/object_id
 
 Compile ui/image
 Compile ui/text

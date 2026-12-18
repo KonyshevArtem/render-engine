@@ -62,6 +62,7 @@ public:
     void Dispatch(uint32_t x, uint32_t y, uint32_t z) override;
 
     void CopyTextureToTexture(const GraphicsBackendTexture &source, const GraphicsBackendRenderTargetDescriptor &destinationDescriptor, unsigned int sourceX, unsigned int sourceY, unsigned int destinationX, unsigned int destinationY, unsigned int width, unsigned int height, GPUQueue queue) override;
+    bool ReadbackBuffer(const GraphicsBackendBuffer& buffer, uint32_t offset, uint32_t size, void* outData) override;
 
     void PushDebugGroup(const std::string& name, GPUQueue queue) override;
     void PopDebugGroup(GPUQueue queue) override;

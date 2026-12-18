@@ -138,6 +138,11 @@ public:
 
     virtual void CopyTextureToTexture(const GraphicsBackendTexture &source, const GraphicsBackendRenderTargetDescriptor &destinationDescriptor, unsigned int sourceX, unsigned int sourceY, unsigned int destinationX, unsigned int destinationY, unsigned int width, unsigned int height, GPUQueue queue = GPUQueue::COPY) = 0;
 
+    // Waits for the GPU work submitted so far to finish and copies size bytes from offset of the buffer into outData.
+    // The buffer must be created with AllowCPUReads and filled with CopyBufferSubData in a copy pass that has ended.
+    // Stalls the CPU, so use it only for rare editor queries
+    virtual bool ReadbackBuffer(const GraphicsBackendBuffer& buffer, uint32_t offset, uint32_t size, void* outData);
+
     virtual void PushDebugGroup(const std::string& name, GPUQueue queue) = 0;
     virtual void PopDebugGroup(GPUQueue queue) = 0;
     virtual GraphicsBackendProfilerMarker PushProfilerMarker(GPUQueue queue) = 0;

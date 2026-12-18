@@ -74,6 +74,8 @@ add_library(
 	graphics/passes/final_blit_pass.h
 	editor/selection_outline/selection_outline_pass.cpp
 	editor/selection_outline/selection_outline_pass.h
+	editor/object_pick/object_pick_pass.cpp
+	editor/object_pick/object_pick_pass.h
 	graphics/graphics_settings.cpp
 	graphics/graphics_settings.h
 	drawable_geometry/vertex_attributes/vertex_attributes.cpp

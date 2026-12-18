@@ -17,6 +17,7 @@
 #include "types/graphics_backend_texture_view.h"
 #include "enums/indices_data_type.h"
 #include "arguments.h"
+#include "debug.h"
 #include "hash.h"
 
 #include <functional>
@@ -746,6 +747,12 @@ bool GraphicsBackendBase::PollFinishedPixCapture(std::filesystem::path& outPath)
 
 void GraphicsBackendBase::OpenPixCapture(const std::filesystem::path& path)
 {
+}
+
+bool GraphicsBackendBase::ReadbackBuffer(const GraphicsBackendBuffer& buffer, uint32_t offset, uint32_t size, void* outData)
+{
+    Debug::LogError("[GraphicsBackend] ReadbackBuffer is not supported by this backend");
+    return false;
 }
 
 bool GraphicsBackendBase::SupportsRaytracing() const

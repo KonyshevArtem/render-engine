@@ -669,6 +669,12 @@ namespace DX12Local
         TransitionResources(1, &resourceData, &stateAfter, commandList);
     }
 
+    bool IsReadbackResource(ID3D12Resource* resource)
+    {
+        D3D12_HEAP_PROPERTIES heapProperties{};
+        return SUCCEEDED(resource->GetHeapProperties(&heapProperties, nullptr)) && heapProperties.Type == D3D12_HEAP_TYPE_READBACK;
+    }
+
     void AddPendingResourceTransition(ResourceData* resourceData, D3D12_RESOURCE_STATES stateAfter)
     {
         if (resourceData->State == stateAfter)
@@ -1706,13 +1712,25 @@ void GraphicsBackendDX12::CopyBufferSubData(const GraphicsBackendBuffer& source,
     resources[0] = reinterpret_cast<DX12Local::ResourceData*>(source.Buffer);
     resources[1] = reinterpret_cast<DX12Local::ResourceData*>(destination.Buffer);
 
+    // Buffers decay to the common state once the command lists that used them finish, and the copy queue waits for those
+    // with a fence. So a state left by another queue, such as UNORDERED_ACCESS, is stale and isn't valid in a copy queue barrier.
+    // Readback buffers never leave the copy destination state
+    for (DX12Local::ResourceData* resource : resources)
+    {
+        if (!DX12Local::IsReadbackResource(resource->Resource))
+            resource->State = D3D12_RESOURCE_STATE_COMMON;
+    }
+
     D3D12_RESOURCE_STATES states[] = {D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12_RESOURCE_STATE_COPY_DEST};
     DX12Local::TransitionResources(2, resources, states, DX12Local::s_CopyCommandList->List);
 
     DX12Local::s_CopyCommandList->List->CopyBufferRegion(resources[1]->Resource, destinationOffset, resources[0]->Resource, sourceOffset, size);
 
-    resources[0]->State = D3D12_RESOURCE_STATE_COMMON;
-    resources[1]->State = D3D12_RESOURCE_STATE_COMMON;
+    for (DX12Local::ResourceData* resource : resources)
+    {
+        if (!DX12Local::IsReadbackResource(resource->Resource))
+            resource->State = D3D12_RESOURCE_STATE_COMMON;
+    }
 }
 
 uint64_t GraphicsBackendDX12::GetMaxConstantBufferSize()
@@ -2083,6 +2101,33 @@ void GraphicsBackendDX12::CopyTextureToTexture(const GraphicsBackendTexture& sou
 
     D3D12_RESOURCE_STATES statesAfter[] = { D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COMMON };
     DX12Local::TransitionResources(2, resourcesData, states, DX12Local::GetCommandList(queue));
+}
+
+bool GraphicsBackendDX12::ReadbackBuffer(const GraphicsBackendBuffer& buffer, uint32_t offset, uint32_t size, void* outData)
+{
+    if (offset + size > buffer.Size)
+    {
+        Debug::LogErrorFormat("[GraphicsBackend] ReadbackBuffer range {}-{} is out of the buffer size {}", offset, offset + size, buffer.Size);
+        return false;
+    }
+
+    // Submit what is recorded on the render queue and wait for both queues. The copy into the buffer is submitted by
+    // EndCopyPass. An open copy command list is left alone, so it keeps its place relative to cross-queue fences
+    DX12Local::s_RenderCommandList->Execute();
+    DX12Local::s_RenderCommandList->Wait();
+    DX12Local::s_RenderCommandList->Reset();
+    DX12Local::s_CopyCommandList->Wait();
+
+    const DX12Local::ResourceData* resourceData = reinterpret_cast<DX12Local::ResourceData*>(buffer.Buffer);
+
+    const D3D12_RANGE readRange = CD3DX12_RANGE(offset, offset + size);
+    uint8_t* mapped = nullptr;
+    ThrowIfFailed(resourceData->Resource->Map(0, &readRange, reinterpret_cast<void**>(&mapped)));
+    memcpy(outData, mapped + offset, size);
+
+    const D3D12_RANGE emptyRange{0, 0};
+    resourceData->Resource->Unmap(0, &emptyRange);
+    return true;
 }
 
 void GraphicsBackendDX12::PushDebugGroup(const std::string& name, GPUQueue queue)
@@ -2606,8 +2651,17 @@ DX12Local::ResourceData* GraphicsBackendDX12::CreateBufferInternal(const Graphic
 {
     ID3D12Resource* dxBuffer;
 
-    const D3D12_RESOURCE_STATES dxState = DX12Helpers::ToResourceState(state);
-    const CD3DX12_HEAP_PROPERTIES heapProps(descriptor.AllowCPUWrites ? D3D12_HEAP_TYPE_UPLOAD : D3D12_HEAP_TYPE_DEFAULT);
+    assert(!(descriptor.AllowCPUReads && (descriptor.AllowCPUWrites || descriptor.AllowGPUWrites || data)));
+
+    D3D12_HEAP_TYPE heapType = D3D12_HEAP_TYPE_DEFAULT;
+    if (descriptor.AllowCPUReads)
+        heapType = D3D12_HEAP_TYPE_READBACK;
+    else if (descriptor.AllowCPUWrites)
+        heapType = D3D12_HEAP_TYPE_UPLOAD;
+
+    // Readback heap resources must start in, and never leave, the copy destination state
+    const D3D12_RESOURCE_STATES dxState = descriptor.AllowCPUReads ? D3D12_RESOURCE_STATE_COPY_DEST : DX12Helpers::ToResourceState(state);
+    const CD3DX12_HEAP_PROPERTIES heapProps(heapType);
 
     D3D12_RESOURCE_FLAGS flags = D3D12_RESOURCE_FLAG_NONE;
     if (descriptor.AllowGPUWrites)

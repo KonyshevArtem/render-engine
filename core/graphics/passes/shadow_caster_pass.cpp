@@ -357,10 +357,14 @@ void ShadowCasterPass::PrepareCascade(uint32_t cascade, RenderData& renderData, 
 
 bool ShadowCasterPass::TryReserveShadowAtlasSlots(Light& light)
 {
-    if (!light.PunctualShadowAtlasSlots.empty())
+    const uint32_t slotsCount = light.Type == LightType::POINT ? 6 : 1;
+    if (light.PunctualShadowAtlasSlots.size() == slotsCount)
 	    return true;
 
-    const uint32_t slotsCount = light.Type == LightType::POINT ? 6 : 1;
+    // The light type was changed, e.g. in the inspector: give back the slots reserved for the old type
+    for (uint32_t slot : light.PunctualShadowAtlasSlots)
+        m_PunctualShadowAtlasSlots.push_back(slot);
+    light.PunctualShadowAtlasSlots.clear();
     if (m_PunctualShadowAtlasSlots.size() < slotsCount)
 	    return false;
 

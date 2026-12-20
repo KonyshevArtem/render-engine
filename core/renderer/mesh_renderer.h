@@ -19,6 +19,10 @@ public:
     std::shared_ptr<DrawableGeometry> GetGeometry() override;
     void SetMesh(const std::shared_ptr<Mesh>& mesh);
 
+#if RENDER_ENGINE_EDITOR
+    void DrawInspector(InspectorFields& fields) override;
+#endif
+
     MeshRenderer(const MeshRenderer &) = delete;
     MeshRenderer(MeshRenderer &&)      = delete;
 
@@ -29,6 +33,9 @@ private:
     MeshRenderer() = default;
 
     std::shared_ptr<Mesh> m_Mesh;
+    // Paths the mesh and the material were loaded from. Empty if they weren't loaded from files
+    std::string m_MeshPath;
+    std::string m_MaterialPath;
     std::shared_mutex m_MeshMutex;
 };
 

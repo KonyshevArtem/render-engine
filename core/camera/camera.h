@@ -31,6 +31,14 @@ public:
         return m_Fov;
     }
 
+    void SetFov(float fov);
+    void SetNearClipPlane(float nearClipPlane);
+    void SetFarClipPlane(float farClipPlane);
+
+#if RENDER_ENGINE_EDITOR
+    void DrawInspector(InspectorFields& fields) override;
+#endif
+
     ~Camera() = default;
 
 private:

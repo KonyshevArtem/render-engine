@@ -4,6 +4,7 @@
 #include "shader/shader.h"
 #include "texture/texture.h"
 #include "resources/resources.h"
+#include "editor/inspector_fields.h"
 
 std::shared_ptr<BillboardRenderer> BillboardRenderer::Create(const nlohmann::json& componentData)
 {
@@ -13,6 +14,7 @@ std::shared_ptr<BillboardRenderer> BillboardRenderer::Create(const nlohmann::jso
     componentData.at("Size").get_to(size);
 
     std::shared_ptr<BillboardRenderer> renderer = std::make_shared<BillboardRenderer>(nullptr, size, "BillboardRenderer_" + texturePath);
+    renderer->m_TexturePath = texturePath;
     renderer->SetTexture(Resources::Load<Texture>(texturePath));
     return renderer;
 }
@@ -25,6 +27,7 @@ std::shared_ptr<Worker::Task> BillboardRenderer::CreateAsync(const nlohmann::jso
     componentData.at("Size").get_to(size);
 
     std::shared_ptr<BillboardRenderer> renderer = std::make_shared<BillboardRenderer>(nullptr, size, "BillboardRenderer_" + texturePath);
+    renderer->m_TexturePath = texturePath;
 
     std::shared_ptr<Worker::Task> textureTask = Resources::LoadAsync<Texture>(texturePath, [renderer](std::shared_ptr<Texture> texture)
                                                                                 { renderer->SetTexture(texture); });
@@ -69,6 +72,7 @@ std::shared_ptr<DrawableGeometry> BillboardRenderer::GetGeometry()
 
 void BillboardRenderer::SetSize(float _size)
 {
+    m_Size = _size;
     auto position = GetModelMatrix().GetPosition();
     m_Bounds.Min  = position - Vector3 {_size, 0, _size};
     m_Bounds.Max  = position + Vector3 {_size, 2 * _size, _size};
@@ -85,6 +89,18 @@ void BillboardRenderer::SetTexture(const std::shared_ptr<Texture>& texture)
     m_Material->SetTexture("_Texture", t);
     m_Aspect = static_cast<float>(t->GetWidth()) / t->GetHeight();
 }
+
+#if RENDER_ENGINE_EDITOR
+void BillboardRenderer::DrawInspector(InspectorFields& fields)
+{
+    // Changing the texture would need a reload, so its path is only shown
+    fields.DrawReadOnlyText("Texture", m_TexturePath);
+
+    float size = m_Size;
+    if (fields.DrawFloat("Size", size, 0.01f, 0.001f, 1000000.0f))
+        SetSize(size);
+}
+#endif
 
 void BillboardRenderer::SetRenderQueue(int _renderQueue)
 {

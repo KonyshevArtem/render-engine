@@ -47,6 +47,7 @@ add_library(
 	editor/gizmos/gizmos.h 
 	editor/gizmos/gizmos.cpp
 	editor/hierarchy.h
+	editor/inspector_fields.h
 	editor/hierarchy.cpp
 	graphics/render_settings/render_settings.h
 	graphics/draw_call_info.h

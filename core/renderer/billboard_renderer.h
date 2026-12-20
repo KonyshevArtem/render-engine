@@ -21,6 +21,10 @@ public:
     void SetSize(float _size);
     void SetTexture(const std::shared_ptr<Texture>& texture);
 
+#if RENDER_ENGINE_EDITOR
+    void DrawInspector(InspectorFields& fields) override;
+#endif
+
     BillboardRenderer(const BillboardRenderer &) = delete;
     BillboardRenderer(BillboardRenderer &&)      = delete;
 
@@ -31,6 +35,9 @@ private:
     BillboardRenderer() = default;
 
     float m_Aspect;
+    float m_Size = 1;
+    // Path the texture was loaded from. Empty if it wasn't loaded from a file
+    std::string m_TexturePath;
     Bounds m_Bounds;
 };
 

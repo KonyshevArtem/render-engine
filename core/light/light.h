@@ -26,10 +26,16 @@ public:
     Light &operator=(const Light &) = delete;
     Light &operator=(Light &&) = delete;
 
-	LightType Type;
+#if RENDER_ENGINE_EDITOR
+    void DrawInspector(InspectorFields& fields) override;
+#endif
+
+	LightType Type = LightType::DIRECTIONAL;
 	Vector3 Intensity;
-	float Range;
-	float CutOffAngle;
+	// Point and spot lights only
+	float Range = 10;
+	// Spot lights only. Half of the cone angle, in degrees
+	float CutOffAngle = 30;
     std::vector<uint32_t> PunctualShadowAtlasSlots;
 
 private:

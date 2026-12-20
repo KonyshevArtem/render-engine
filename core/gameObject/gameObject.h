@@ -26,6 +26,11 @@ public:
 
     void AddComponent(std::shared_ptr<Component> component);
 
+    inline const std::vector<std::shared_ptr<Component>> &GetComponents() const
+    {
+        return m_Components;
+    }
+
     // global
     void SetPosition(const Vector3 &_position);
     void SetRotation(const Quaternion &_rotation);

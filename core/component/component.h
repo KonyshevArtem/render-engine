@@ -9,6 +9,7 @@
 #include <unordered_map>
 
 class GameObject;
+class InspectorFields;
 
 class Component
 {
@@ -25,6 +26,14 @@ public:
     static std::shared_ptr<Worker::Task> CreateComponentAsync(const std::string& componentName, const nlohmann::json& componentData, const std::function<void(std::shared_ptr<Component>)>& callback);
 
     virtual void Update(){};
+
+    // The name the component is registered and stored in scene files under
+    virtual const char* GetTypeName() const = 0;
+
+#if RENDER_ENGINE_EDITOR
+    // Draws the fields that Create reads from the scene json, so they can be edited in the inspector
+    virtual void DrawInspector(InspectorFields& fields) {}
+#endif
 
     std::shared_ptr<GameObject> GetGameObject()
     {
@@ -70,7 +79,8 @@ Name##ComponentFactory::Name##ComponentFactoryInitializer Name##ComponentFactory
 #ifndef DECLARE_COMPONENT_CONSTRUCTORS
 #define DECLARE_COMPONENT_CONSTRUCTORS(Name) \
     static std::shared_ptr<Name> Create(const nlohmann::json& componentData); \
-    static std::shared_ptr<Worker::Task> CreateAsync(const nlohmann::json& componentData, const std::function<void(std::shared_ptr<Name>)>& callback);
+    static std::shared_ptr<Worker::Task> CreateAsync(const nlohmann::json& componentData, const std::function<void(std::shared_ptr<Name>)>& callback); \
+    const char* GetTypeName() const override { return #Name; }
 #endif
 
 #ifndef DEFINE_COMPONENT_DEFAULT_ASYNC_CONSTRUCTOR

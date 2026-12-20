@@ -3,7 +3,10 @@
 #include "inspector_window.h"
 #include "gameObject/gameObject.h"
 #include "editor/hierarchy.h"
+#include "editor/inspector_fields.h"
+#include "component/component.h"
 #include "imgui.h"
+#include "imgui_stdlib.h"
 
 #include <typeinfo>
 
@@ -18,6 +21,47 @@ namespace InspectorWindowLocal
     {
         return ImGui::DragFloat3(label, reinterpret_cast<float *>(&value), speed, 0.0f, 0.0f, "%.3f");
     }
+
+    ImGuiSliderFlags GetClampFlags(float min, float max)
+    {
+        return min < max ? ImGuiSliderFlags_AlwaysClamp : ImGuiSliderFlags_None;
+    }
+
+    class ImGuiInspectorFields : public InspectorFields
+    {
+    public:
+        bool DrawFloat(const char *label, float &value, float speed, float min, float max) override
+        {
+            return ImGui::DragFloat(label, &value, speed, min, max, "%.3f", GetClampFlags(min, max));
+        }
+
+        bool DrawInt(const char *label, int &value, int min, int max) override
+        {
+            return ImGui::DragInt(label, &value, 1.0f, min, max, "%d", GetClampFlags(static_cast<float>(min), static_cast<float>(max)));
+        }
+
+        bool DrawBool(const char *label, bool &value) override
+        {
+            return ImGui::Checkbox(label, &value);
+        }
+
+        bool DrawVector3(const char *label, Vector3 &value, float speed, float min, float max) override
+        {
+            return ImGui::DragFloat3(label, reinterpret_cast<float *>(&value), speed, min, max, "%.3f", GetClampFlags(min, max));
+        }
+
+        bool DrawEnum(const char *label, int &value, std::span<const char *const> options) override
+        {
+            return ImGui::Combo(label, &value, options.data(), static_cast<int>(options.size()));
+        }
+
+        void DrawReadOnlyText(const char *label, const std::string &value) override
+        {
+            // A read-only input, so that a long path can be scrolled and copied
+            std::string text = value.empty() ? "None" : value;
+            ImGui::InputText(label, &text, ImGuiInputTextFlags_ReadOnly);
+        }
+    };
 }
 
 InspectorWindow::InspectorWindow() :
@@ -53,6 +97,22 @@ void InspectorWindow::DrawTransform(const std::shared_ptr<GameObject> &go)
         go->SetLocalScale(scale);
 }
 
+void InspectorWindow::DrawComponents(const std::shared_ptr<GameObject> &go)
+{
+    InspectorWindowLocal::ImGuiInspectorFields fields;
+
+    const std::vector<std::shared_ptr<Component>> &components = go->GetComponents();
+    for (int i = 0; i < components.size(); ++i)
+    {
+        const std::shared_ptr<Component> &component = components[i];
+
+        ImGui::PushID(i);
+        if (ImGui::CollapsingHeader(component->GetTypeName(), ImGuiTreeNodeFlags_DefaultOpen))
+            component->DrawInspector(fields);
+        ImGui::PopID();
+    }
+}
+
 void InspectorWindow::DrawInternal()
 {
     const auto &selectedGameObjects = Hierarchy::GetSelectedGameObjects();
@@ -74,6 +134,7 @@ void InspectorWindow::DrawInternal()
     ImGui::PushID(go->GetUniqueID());
     ImGui::TextUnformatted(go->Name.c_str());
     DrawTransform(go);
+    DrawComponents(go);
     ImGui::PopID();
 }
 

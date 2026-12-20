@@ -29,6 +29,7 @@ private:
     Vector3 m_EulerAngles;
 
     void DrawTransform(const std::shared_ptr<GameObject> &go);
+    static void DrawComponents(const std::shared_ptr<GameObject> &go);
 };
 
 #endif

@@ -3,6 +3,9 @@
 
 #include "../common/global_defines.h"
 
+// Instance mask bit set only on instances that cast shadows. Keep in sync with GraphicsBackendDX12::CreateTLAS
+#define RT_INSTANCE_MASK_SHADOW_CASTER 0x80
+
 struct PerInstanceData
 {
     uint VerticesBufferIndex;

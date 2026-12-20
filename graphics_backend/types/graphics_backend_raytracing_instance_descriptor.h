@@ -9,6 +9,8 @@ struct GraphicsBackendRaytracingInstanceDescriptor
 {
 	Matrix4x4 Transform;
 	GraphicsBackendBLAS BLAS;
+	// Instances that don't cast shadows are skipped by shadow rays
+	bool CastShadows = true;
 };
 
 #endif // RENDER_ENGINE_GRAPHICS_BACKEND_RAYTRACING_INSTANCE_DESCRIPTOR_H

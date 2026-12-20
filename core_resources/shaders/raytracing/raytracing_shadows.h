@@ -71,7 +71,7 @@ float TraceShadowRay(float3 worldPos, float3 worldNormal, float3 lightDir, float
         ray.TMax = maxDistance;
 
         RayQuery<RAY_FLAG_FORCE_OPAQUE | RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH> query;
-        query.TraceRayInline(RTScene, RAY_FLAG_NONE, 0xFF, ray);
+        query.TraceRayInline(RTScene, RAY_FLAG_NONE, RT_INSTANCE_MASK_SHADOW_CASTER, ray);
         query.Proceed();
 
         if (query.CommittedStatus() == COMMITTED_TRIANGLE_HIT)

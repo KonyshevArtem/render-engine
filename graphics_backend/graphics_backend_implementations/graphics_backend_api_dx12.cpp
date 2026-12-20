@@ -2564,7 +2564,9 @@ GraphicsBackendTLAS GraphicsBackendDX12::CreateTLAS(const std::vector<GraphicsBa
         instanceDesc.Transform[2][3] = desc.Transform.m32;
 
         instanceDesc.InstanceID = i;
-        instanceDesc.InstanceMask = 0xFF;
+        // Shadow rays only trace against the last bit. Keep in sync with RT_INSTANCE_MASK_SHADOW_CASTER in raytracing_common.h
+        constexpr UINT shadowCasterMask = 0x80;
+        instanceDesc.InstanceMask = desc.CastShadows ? 0xFF : 0xFF & ~shadowCasterMask;
         instanceDesc.InstanceContributionToHitGroupIndex = 0;
         instanceDesc.Flags = D3D12_RAYTRACING_INSTANCE_FLAG_FORCE_OPAQUE;
         instanceDesc.AccelerationStructure = blasData->Resource->GetGPUVirtualAddress();

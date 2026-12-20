@@ -106,6 +106,7 @@ void RaytracingScene::Prepare(RenderData& renderData)
 			GraphicsBackendRaytracingInstanceDescriptor descriptor{};
 			descriptor.BLAS = mesh->BLAS;
 			descriptor.Transform = renderer->GetModelMatrix();
+			descriptor.CastShadows = renderer->CastShadows;
 
 			m_TLASInstances.push_back(descriptor);
 

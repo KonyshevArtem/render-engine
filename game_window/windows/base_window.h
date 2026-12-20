@@ -15,6 +15,12 @@ public:
         return m_IsOpened;
     }
 
+    // Unique ImGui window name, including the ##id suffix
+    inline const std::string &GetTitle() const
+    {
+        return m_Title;
+    }
+
 protected:
     BaseWindow(float width, float height, const std::string &title, size_t typeHashCode, bool topBar = true);
     virtual ~BaseWindow();

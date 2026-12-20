@@ -17,6 +17,8 @@ add_library(
         windows/windows_id_pool.h
         windows/scene_hierarchy_window.cpp
         windows/scene_hierarchy_window.h
+        windows/inspector_window.cpp
+        windows/inspector_window.h
         window_manager.cpp
         window_manager.h
         windows/graphics_settings_window.cpp

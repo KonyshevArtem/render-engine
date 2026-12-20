@@ -6,8 +6,11 @@
 #include "window_manager.h"
 #include "pix_capture_popup.h"
 #include "windows/game_window.h"
+#include "windows/scene_hierarchy_window.h"
+#include "windows/inspector_window.h"
 #include "graphics/graphics.h"
 #include "imgui.h"
+#include "imgui_internal.h"
 #endif
 
 EngineView::EngineView()
@@ -15,7 +18,9 @@ EngineView::EngineView()
 #ifdef ENABLE_IMGUI
     // The game is shown inside game windows instead of being blitted to the backbuffer
     Graphics::SetRenderToTexture(true);
-    WindowManager::Create<GameWindow>();
+    m_GameWindowTitle = WindowManager::Create<GameWindow>()->GetTitle();
+    m_HierarchyWindowTitle = WindowManager::Create<SceneHierarchyWindow>()->GetTitle();
+    m_InspectorWindowTitle = WindowManager::Create<InspectorWindow>()->GetTitle();
 #endif
 }
 
@@ -31,11 +36,42 @@ void EngineView::Render()
 #ifdef ENABLE_IMGUI
     TopMenuBar::Draw();
 
-    const ImGuiID dockspaceId = ImGui::DockSpaceOverViewport(0, ImGui::GetMainViewport());
-    GameWindow::SetDefaultDockId(dockspaceId);
+    // A fixed id, so that the layout saved in imgui.ini is found again on the next start
+    const ImGuiID dockspaceId = ImHashStr("EditorDockSpace");
+
+    // imgui.ini is loaded by the first NewFrame, so this is the earliest point where a saved layout can be seen
+    if (!m_DefaultLayoutChecked)
+    {
+        m_DefaultLayoutChecked = true;
+        if (!ImGui::DockBuilderGetNode(dockspaceId))
+            BuildDefaultLayout(dockspaceId);
+    }
+
+    ImGui::DockSpaceOverViewport(dockspaceId, ImGui::GetMainViewport());
+
+    const ImGuiDockNode* centralNode = ImGui::DockBuilderGetCentralNode(dockspaceId);
+    GameWindow::SetDefaultDockId(centralNode ? centralNode->ID : dockspaceId);
 
     WindowManager::DrawAllWindows();
     PixCapturePopup::Draw();
+#endif
+}
+
+void EngineView::BuildDefaultLayout(unsigned int dockspaceId) const
+{
+#ifdef ENABLE_IMGUI
+    // Hierarchy on the left, inspector on the right, game in the middle
+    ImGui::DockBuilderAddNode(dockspaceId, ImGuiDockNodeFlags_DockSpace);
+    ImGui::DockBuilderSetNodeSize(dockspaceId, ImGui::GetMainViewport()->WorkSize);
+
+    ImGuiID centerId = dockspaceId;
+    const ImGuiID leftId = ImGui::DockBuilderSplitNode(centerId, ImGuiDir_Left, 0.2f, nullptr, &centerId);
+    const ImGuiID rightId = ImGui::DockBuilderSplitNode(centerId, ImGuiDir_Right, 0.25f, nullptr, &centerId);
+
+    ImGui::DockBuilderDockWindow(m_GameWindowTitle.c_str(), centerId);
+    ImGui::DockBuilderDockWindow(m_HierarchyWindowTitle.c_str(), leftId);
+    ImGui::DockBuilderDockWindow(m_InspectorWindowTitle.c_str(), rightId);
+    ImGui::DockBuilderFinish(dockspaceId);
 #endif
 }
 

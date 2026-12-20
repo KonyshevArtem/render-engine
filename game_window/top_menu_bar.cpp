@@ -4,6 +4,7 @@
 #include "imgui.h"
 #include "windows/debug_console_window.h"
 #include "windows/scene_hierarchy_window.h"
+#include "windows/inspector_window.h"
 #include "windows/graphics_settings_window.h"
 #include "windows/profiler_window.h"
 #include "windows/texture_viewer_window.h"
@@ -37,6 +38,9 @@ void DrawWindowsMenu()
 
         if (ImGui::MenuItem("Scene Hierarchy"))
 	        WindowManager::Create<SceneHierarchyWindow>();
+
+        if (ImGui::MenuItem("Inspector"))
+	        WindowManager::Create<InspectorWindow>();
 
         if (ImGui::MenuItem("Debug Console"))
 	        WindowManager::Create<DebugConsoleWindow>();

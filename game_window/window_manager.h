@@ -21,9 +21,11 @@ namespace WindowManager
     void AddWindow(const std::shared_ptr<BaseWindow> &window);
 
     template<DerivesBaseWindow TWindow>
-    void Create()
+    std::shared_ptr<TWindow> Create()
     {
-        AddWindow(std::make_shared<TWindow>());
+        std::shared_ptr<TWindow> window = std::make_shared<TWindow>();
+        AddWindow(window);
+        return window;
     }
 }
 

@@ -234,9 +234,17 @@ void SceneHierarchyWindow::DrawGameObjectsHierarchy(std::unordered_set<std::shar
         auto flags = GetFlags(selectedGameObjects.contains(go), !children.empty());
         auto label = GetLabel(go, isRenaming);
 
+        // Inactive gameObjects, and the children of inactive ones, are grayed out
+        const bool isActive = go->IsActiveInHierarchy();
+        if (!isActive)
+            ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+
         ChangeIndent(true, entry.Depth);
         bool opened = ImGui::TreeNodeEx(label.c_str(), flags);
         ChangeIndent(false, entry.Depth);
+
+        if (!isActive)
+            ImGui::PopStyleColor();
 
         DrawContextMenu(go, selectedGameObjects);
         HandleSelect(go, selectedGameObjects, selectAll, selectRange);

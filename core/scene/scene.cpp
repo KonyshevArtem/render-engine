@@ -149,6 +149,10 @@ void Scene::UpdateComponents(std::vector<std::shared_ptr<GameObject>> &gameObjec
 
     SceneLocal::UpdateCollection(gameObjects, [&updateComponent](GameObject* go)
     {
+        // Children of an inactive gameObject are skipped with it
+        if (!go->Active)
+            return;
+
         SceneLocal::UpdateCollection(go->m_Components, updateComponent);
 
         UpdateComponents(go->Children);

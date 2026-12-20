@@ -69,7 +69,7 @@ void SelectionOutlinePass::Prepare(RenderData& renderData)
 
     for (const std::shared_ptr<GameObject>& go : selectedGameObjects)
     {
-        if (go && go->GetRenderer())
+        if (go && go->GetRenderer() && go->IsActiveInHierarchy())
             selectedRenderers.push_back(go->GetRenderer());
     }
 

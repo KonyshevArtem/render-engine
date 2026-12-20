@@ -132,6 +132,8 @@ void InspectorWindow::DrawInternal()
     const std::shared_ptr<GameObject> &go = *selectedGameObjects.begin();
 
     ImGui::PushID(go->GetUniqueID());
+    ImGui::Checkbox("##Active", &go->Active);
+    ImGui::SameLine();
     ImGui::TextUnformatted(go->Name.c_str());
     DrawTransform(go);
     DrawComponents(go);

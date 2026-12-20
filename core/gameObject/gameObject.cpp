@@ -217,6 +217,15 @@ void GameObject::ValidateTransform()
 }
 
 // helpers
+bool GameObject::IsActiveInHierarchy() const
+{
+    if (!Active)
+        return false;
+
+    const std::shared_ptr<GameObject> parent = GetParent();
+    return !parent || parent->IsActiveInHierarchy();
+}
+
 bool GameObject::IsParent(const std::shared_ptr<GameObject> &_child) const
 {
     if (!_child)

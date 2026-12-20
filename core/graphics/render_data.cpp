@@ -30,7 +30,11 @@ RenderData RenderData::GetRenderData(int viewportWidth, int viewportHeight)
 
     for (Light* light : Light::s_Lights)
     {
-        if (light != nullptr)
+        if (light == nullptr)
+            continue;
+
+        const std::shared_ptr<GameObject> lightGo = light->GetGameObject();
+        if (lightGo && lightGo->IsActiveInHierarchy())
             data.Lights.push_back(light);
     }
 
@@ -39,7 +43,8 @@ RenderData RenderData::GetRenderData(int viewportWidth, int viewportHeight)
 
 void RenderData::CollectRenderers(const std::shared_ptr<GameObject> &gameObject)
 {
-    if (!gameObject)
+    // Children of an inactive gameObject are skipped with it
+    if (!gameObject || !gameObject->Active)
         return;
 
     const std::shared_ptr<Renderer>& renderer = gameObject->GetRenderer();

@@ -19,6 +19,8 @@ public:
     void Destroy();
 
     std::string Name;
+    // An inactive gameObject and all its children are not drawn and their components are not updated
+    bool Active = true;
     std::vector<std::shared_ptr<GameObject>> Children;
 
     std::shared_ptr<GameObject> GetParent() const;
@@ -74,6 +76,8 @@ public:
 
     // helpers
     bool IsParent(const std::shared_ptr<GameObject> &_child) const;
+    // True if this gameObject and all its parents are active
+    bool IsActiveInHierarchy() const;
 
     GameObject(const GameObject &) = delete;
     GameObject(GameObject &&) = delete;

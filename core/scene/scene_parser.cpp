@@ -16,6 +16,7 @@ namespace SceneParser
     struct GameObjectInfo
     {
         std::string Name;
+        bool Active = true;
         Vector3 Position;
         Quaternion Rotation;
         Vector3 Scale;
@@ -42,6 +43,8 @@ namespace SceneParser
     void from_json(const nlohmann::json& json, GameObjectInfo& info)
     {
         json.at("Name").get_to(info.Name);
+        if (json.contains("Active"))
+            json.at("Active").get_to(info.Active);
         json.at("Position").get_to(info.Position);
         json.at("Rotation").get_to(info.Rotation);
         json.at("Scale").get_to(info.Scale);
@@ -78,6 +81,7 @@ namespace SceneParser
         for (const GameObjectInfo& info : sceneInfo.GameObjects)
         {
             std::shared_ptr<GameObject> go = GameObject::Create(info.Name, scene);
+            go->Active = info.Active;
 
             go->SetLocalPosition(info.Position);
             go->SetLocalRotation(info.Rotation);

@@ -1,6 +1,8 @@
 #if RENDER_ENGINE_EDITOR
 
 #include "object_pick_pass.h"
+#include "editor/gizmos/gizmos.h"
+#include "editor/gizmos/selection_axes.h"
 #include "editor/hierarchy.h"
 #include "editor/profiler/profiler.h"
 #include "graphics/graphics.h"
@@ -30,7 +32,10 @@
 
 namespace ObjectPickPassLocal
 {
-    // Cleared value of the id target. Object ids are shifted by one, so 0 is never a valid object
+    // Mouse movement in pixels that turns a click into a drag
+    constexpr float k_MinDragDistance = 3;
+
+    // Cleared value of the id target. Object ids and axes are shifted by one, so 0 is never a valid id
     constexpr uint32_t k_NoObjectId = 0;
 
     constexpr TextureInternalFormat k_IdFormat = TextureInternalFormat::R32UI;
@@ -102,21 +107,60 @@ ObjectPickPass::~ObjectPickPass()
     GraphicsBackend::Current()->DeleteFence(m_CopyFence);
 }
 
-void ObjectPickPass::UpdatePickRequest()
+void ObjectPickPass::Update(const RenderData& renderData)
 {
-    // Picks on release, at the release position. A release reaches Input only if its press did, so a press on an editor window
-    // doesn't pick. The mouse position is already mapped to the rendered image
-    m_HasPickRequest = Input::GetMouseButtonUp(Input::MouseButton::LEFT);
-    if (!m_HasPickRequest)
+    m_PickRequest = PickRequest::NONE;
+
+    if (renderData.Viewport.x == 0 || renderData.Viewport.y == 0)
         return;
 
-    m_PickPosition = Input::GetMousePosition();
-    m_PickAdditive = Input::GetSpecialKey(Input::SpecialKey::LEFT_CTRL) || Input::GetSpecialKey(Input::SpecialKey::RIGHT_CTRL);
+    // A release reaches Input only if its press did, so presses on editor windows don't pick or drag.
+    // The mouse position is already mapped to the rendered image
+    const bool isDown = Input::GetMouseButtonDown(Input::MouseButton::LEFT);
+    const bool isUp = Input::GetMouseButtonUp(Input::MouseButton::LEFT);
+    const bool isHeld = Input::GetMouseButton(Input::MouseButton::LEFT);
+    const Vector2 mousePosition = Input::GetMousePosition();
+
+    // The button is neither held nor released if Input was cleared, for example because an editor window got focus
+    if (m_IsPressed && (isHeld || isUp))
+    {
+        m_HasMoved |= (mousePosition - m_PressPosition).Length() >= ObjectPickPassLocal::k_MinDragDistance;
+        if (m_HasMoved && m_DragAxis >= 0)
+            m_SelectionDrag.Update(renderData, mousePosition, m_DragAxis);
+    }
+
+    if (isUp && !m_HasMoved)
+    {
+        m_PickRequest = PickRequest::OBJECTS;
+        m_PickPosition = mousePosition;
+        m_PickAdditive = Input::GetSpecialKey(Input::SpecialKey::LEFT_CTRL) || Input::GetSpecialKey(Input::SpecialKey::RIGHT_CTRL);
+    }
+
+    if (isUp || !isHeld)
+    {
+        m_IsPressed = false;
+        m_HasMoved = false;
+        m_DragAxis = -1;
+        m_SelectionDrag.End();
+    }
+
+    if (isDown && isHeld)
+    {
+        m_IsPressed = true;
+        m_PressPosition = mousePosition;
+
+        // There are no arrows without a selection. A click that ended this frame goes first
+        if (m_PickRequest == PickRequest::NONE && m_SelectionDrag.Begin(renderData, mousePosition))
+        {
+            m_PickRequest = PickRequest::AXES;
+            m_PickPosition = mousePosition;
+        }
+    }
 }
 
 bool ObjectPickPass::HasPickRequest() const
 {
-    return m_HasPickRequest;
+    return m_PickRequest != PickRequest::NONE;
 }
 
 void ObjectPickPass::Prepare(RenderData& renderData)
@@ -124,9 +168,32 @@ void ObjectPickPass::Prepare(RenderData& renderData)
     Profiler::Marker marker("ObjectPickPass::Prepare");
 
     m_DrawItems.clear();
-    if (!m_HasPickRequest)
+    if (m_PickRequest == PickRequest::AXES)
+        PrepareAxes(renderData);
+    else if (m_PickRequest == PickRequest::OBJECTS)
+        PrepareObjects(renderData);
+}
+
+void ObjectPickPass::PrepareAxes(const RenderData& renderData)
+{
+    const std::shared_ptr<DrawableGeometry> geometry = Gizmos::GetArrowGeometry();
+    if (!geometry)
         return;
 
+    // Arrows are drawn on top of the scene, so nothing else can cover them
+    for (const SelectionAxes::Arrow& arrow : SelectionAxes::GetArrows(renderData))
+    {
+        DrawItem item;
+        item.Geometry = geometry;
+        item.DepthDescriptor = GraphicsBackendDepthDescriptor::AlwaysPassNoWrite();
+        item.ModelMatrix = Gizmos::GetArrowMatrix(arrow.Position, arrow.Direction, arrow.Size);
+        item.ObjectId = static_cast<uint32_t>(arrow.Axis) + 1;
+        m_DrawItems.push_back(std::move(item));
+    }
+}
+
+void ObjectPickPass::PrepareObjects(const RenderData& renderData)
+{
     const Frustum frustum(renderData.ProjectionMatrix * renderData.ViewMatrix);
 
     m_DrawItems.reserve(renderData.Renderers.size());
@@ -158,10 +225,12 @@ void ObjectPickPass::Execute(const RenderData& renderData)
 {
     Profiler::Marker marker("ObjectPickPass::Execute");
 
-    if (!m_HasPickRequest)
-        return;
+    const PickRequest pickRequest = m_PickRequest;
+    m_PickRequest = PickRequest::NONE;
 
-    m_HasPickRequest = false;
+    // Without arrows there is nothing to grab. Without objects the click is still on empty space and clears the selection
+    if (pickRequest == PickRequest::NONE || (pickRequest == PickRequest::AXES && m_DrawItems.empty()))
+        return;
 
     const uint32_t width = static_cast<uint32_t>(renderData.Viewport.x);
     const uint32_t height = static_cast<uint32_t>(renderData.Viewport.y);
@@ -172,10 +241,15 @@ void ObjectPickPass::Execute(const RenderData& renderData)
         return;
 
     CheckTargets(width, height);
-    DrawObjects(renderData);
+    DrawItems(renderData);
 
     uint32_t objectId;
-    if (ReadObjectId(width, height, objectId))
+    if (!ReadObjectId(width, height, objectId))
+        return;
+
+    if (pickRequest == PickRequest::AXES)
+        m_DragAxis = static_cast<int>(objectId) - 1;
+    else
         Select(objectId, m_PickAdditive);
 }
 
@@ -191,7 +265,7 @@ void ObjectPickPass::CheckTargets(uint32_t width, uint32_t height)
     }
 }
 
-void ObjectPickPass::DrawObjects(const RenderData& renderData)
+void ObjectPickPass::DrawItems(const RenderData& renderData)
 {
     const GraphicsBackendRenderTargetDescriptor colorTarget{ .Attachment = FramebufferAttachment::COLOR_ATTACHMENT0, .Texture = m_IdTarget.Texture->GetBackendTexture(), .LoadAction = LoadAction::CLEAR, .StoreAction = StoreAction::STORE };
     const GraphicsBackendRenderTargetDescriptor depthTarget{ .Attachment = FramebufferAttachment::DEPTH_STENCIL_ATTACHMENT, .Texture = m_DepthTarget.Texture->GetBackendTexture(), .LoadAction = LoadAction::CLEAR, .StoreAction = StoreAction::DONT_CARE };
@@ -210,7 +284,6 @@ void ObjectPickPass::DrawObjects(const RenderData& renderData)
         GraphicsBackend::Current()->SetViewport(0, 0, renderData.Viewport.x, renderData.Viewport.y, 0, 1);
         GraphicsBackend::Current()->SetScissorRect(0, 0, renderData.Viewport.x, renderData.Viewport.y);
 
-        GraphicsBackend::Current()->SetDepthState(GraphicsBackendDepthDescriptor{});
         GraphicsBackend::Current()->SetBlendState(GraphicsBackendBlendDescriptor{});
         GraphicsBackend::Current()->SetStencilState(GraphicsBackendStencilDescriptor{});
 
@@ -226,6 +299,7 @@ void ObjectPickPass::DrawObjects(const RenderData& renderData)
             const uint64_t offset = m_ConstantsBuffer->SetData(&data, 0, sizeof(data));
             GraphicsBackend::Current()->BindConstantBuffer(m_ConstantsBuffer->GetBackendBuffer(), 0, offset, sizeof(data));
 
+            GraphicsBackend::Current()->SetDepthState(item.DepthDescriptor);
             GraphicsBackend::Current()->SetRasterizerState(item.RasterizerDescriptor);
             GraphicsBackend::Current()->UseProgram(m_Shader->GetProgram(geometry.GetVertexAttributes(), geometry.GetPrimitiveType()));
 

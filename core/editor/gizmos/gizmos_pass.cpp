@@ -2,6 +2,7 @@
 
 #include "gizmos_pass.h"
 #include "gizmos.h"
+#include "selection_axes.h"
 #include "graphics/render_data.h"
 #include "graphics/graphics.h"
 #include "graphics_backend_api.h"
@@ -12,8 +13,6 @@
 #include "graphics/render_settings/render_settings.h"
 #include "texture/texture.h"
 
-#include <cmath>
-
 GizmosPass::GizmosPass(Mode mode) :
     RenderPass(),
 	m_Mode(mode)
@@ -22,8 +21,7 @@ GizmosPass::GizmosPass(Mode mode) :
 
 void GizmosPass::Prepare(RenderData& renderData)
 {
-    if (m_Mode == Mode::GIZMOS_3D && !Gizmos::IsEnabled3D() ||
-        m_Mode == Mode::GIZMOS_2D && !Gizmos::IsEnabled2D())
+    if (m_Mode == Mode::GIZMOS_2D && !Gizmos::IsEnabled2D())
     {
         m_GizmosQueue.Clear();
         return;
@@ -33,13 +31,25 @@ void GizmosPass::Prepare(RenderData& renderData)
 
     if (m_Mode == Mode::GIZMOS_3D)
     {
-        for (const std::shared_ptr<Renderer>& renderer : renderData.Renderers)
+        if (Gizmos::IsEnabled3D())
         {
-            if (renderer)
+            for (const std::shared_ptr<Renderer>& renderer : renderData.Renderers)
             {
-                auto bounds = renderer->GetAABB();
-                Gizmos::DrawWireCube(Matrix4x4::TRS(bounds.GetCenter(), Quaternion(), bounds.GetSize() * 0.5f));
+                if (renderer)
+                {
+                    auto bounds = renderer->GetAABB();
+                    Gizmos::DrawWireCube(Matrix4x4::TRS(bounds.GetCenter(), Quaternion(), bounds.GetSize() * 0.5f));
+                }
             }
+        }
+
+        for (const SelectionAxes::Arrow& arrow : SelectionAxes::GetArrows(renderData))
+            Gizmos::DrawArrow(arrow.Position, arrow.Direction, arrow.Size, arrow.Color);
+
+        if (Gizmos::Get3DGizmosToDraw().empty())
+        {
+            m_GizmosQueue.Clear();
+            return;
         }
 
         m_ViewMatrix = renderData.ViewMatrix;

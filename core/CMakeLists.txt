@@ -46,6 +46,8 @@ add_library(
 	editor/gizmos/gizmos_pass.cpp 
 	editor/gizmos/gizmos.h 
 	editor/gizmos/gizmos.cpp
+	editor/gizmos/selection_axes.h
+	editor/gizmos/selection_axes.cpp
 	editor/hierarchy.h
 	editor/inspector_fields.h
 	editor/hierarchy.cpp
@@ -77,6 +79,8 @@ add_library(
 	editor/selection_outline/selection_outline_pass.h
 	editor/object_pick/object_pick_pass.cpp
 	editor/object_pick/object_pick_pass.h
+	editor/object_pick/selection_drag.cpp
+	editor/object_pick/selection_drag.h
 	graphics/graphics_settings.cpp
 	graphics/graphics_settings.h
 	drawable_geometry/vertex_attributes/vertex_attributes.cpp

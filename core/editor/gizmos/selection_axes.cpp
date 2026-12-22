@@ -1,0 +1,75 @@
+#if RENDER_ENGINE_EDITOR
+
+#include "selection_axes.h"
+#include "editor/hierarchy.h"
+#include "gameObject/gameObject.h"
+#include "graphics/render_data.h"
+
+#include <algorithm>
+#include <memory>
+
+namespace SelectionAxesLocal
+{
+    constexpr int k_AxesCount = 3;
+
+    // Length of the arrows relative to the viewport height
+    constexpr float k_ScreenSize = 0.1f;
+}
+
+Vector3 SelectionAxes::GetAxisDirection(int axis)
+{
+    return Vector3(axis == 0 ? 1.0f : 0.0f, axis == 1 ? 1.0f : 0.0f, axis == 2 ? 1.0f : 0.0f);
+}
+
+bool SelectionAxes::GetPivot(Vector3& outPivot)
+{
+    Vector3 pivot;
+    int objectsCount = 0;
+    for (const std::shared_ptr<GameObject>& go : Hierarchy::GetSelectedGameObjects())
+    {
+        if (!go || !go->IsActiveInHierarchy())
+            continue;
+
+        pivot += go->GetPosition();
+        ++objectsCount;
+    }
+
+    if (objectsCount == 0)
+        return false;
+
+    outPivot = pivot / static_cast<float>(objectsCount);
+    return true;
+}
+
+std::vector<SelectionAxes::Arrow> SelectionAxes::GetArrows(const RenderData& renderData)
+{
+    Vector3 pivot;
+    if (!GetPivot(pivot))
+        return {};
+
+    const Matrix4x4 viewProjectionMatrix = renderData.ProjectionMatrix * renderData.ViewMatrix;
+
+    // W in clip space is the distance from the camera along its forward vector
+    const float depth = (viewProjectionMatrix * pivot.ToVector4(1)).w;
+    if (depth <= renderData.NearPlane)
+        return {};
+
+    // The viewport is 2 * depth / m11 world units high at this depth
+    const float size = SelectionAxesLocal::k_ScreenSize * 2 * depth / renderData.ProjectionMatrix.m11;
+
+    std::vector<Arrow> arrows;
+    arrows.reserve(SelectionAxesLocal::k_AxesCount);
+    for (int axis = 0; axis < SelectionAxesLocal::k_AxesCount; ++axis)
+    {
+        // X is red, Y is green, Z is blue
+        const Vector3 direction = GetAxisDirection(axis);
+        arrows.push_back({ axis, pivot, direction, direction.ToVector4(1), size });
+    }
+
+    auto getDepth = [&viewProjectionMatrix](const Arrow& arrow) { return (viewProjectionMatrix * arrow.Direction.ToVector4(0)).w; };
+    std::sort(arrows.begin(), arrows.end(), [&getDepth](const Arrow& a, const Arrow& b) { return getDepth(a) > getDepth(b); });
+
+    return arrows;
+}
+
+#endif

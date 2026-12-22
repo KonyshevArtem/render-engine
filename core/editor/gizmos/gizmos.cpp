@@ -7,6 +7,11 @@
 #include "vector2/vector2.h"
 #include "developer_console/developer_console.h"
 #include "resources/resources.h"
+#include "mesh/mesh.h"
+#include "hash.h"
+
+#include <mutex>
+#include <unordered_map>
 
 namespace GizmosLocal
 {
@@ -22,10 +27,30 @@ namespace GizmosLocal
             { 1, 1, 1 }
     };
 
+    struct ColorHash
+    {
+        size_t operator()(const Vector4& color) const
+        {
+            const std::hash<float> hash;
+            return Hash::Combine(Hash::Combine(Hash::Combine(hash(color.x), hash(color.y)), hash(color.z)), hash(color.w));
+        }
+    };
+
+    struct ColorEqual
+    {
+        bool operator()(const Vector4& a, const Vector4& b) const
+        {
+            return a.x == b.x && a.y == b.y && a.z == b.z && a.w == b.w;
+        }
+    };
+
+    using MaterialsPerColor = std::unordered_map<Vector4, std::shared_ptr<Material>, ColorHash, ColorEqual>;
+
     bool s_IsEnabled2D;
     bool s_IsEnabled3D;
     std::shared_ptr<Lines> s_WireCubePrimitive;
     std::shared_ptr<Lines> s_WireRectPrimitive;
+    std::shared_ptr<Mesh> s_ArrowMesh;
     std::vector<RenderQueue::Item> s_3DGizmosToDraw;
     std::vector<RenderQueue::Item> s_2DGizmosToDraw;
 
@@ -38,34 +63,59 @@ namespace GizmosLocal
                 return s_WireCubePrimitive;
             case Gizmos::GizmoType::RECT:
                 return s_WireRectPrimitive;
+            case Gizmos::GizmoType::ARROW:
+                return s_ArrowMesh;
         }
 
         return nullptr;
     }
 
-    std::shared_ptr<Material> GetGizmosMaterial(Gizmos::GizmoType gizmoType)
+    std::shared_ptr<Material> CreateGizmosMaterial(Gizmos::GizmoType gizmoType)
     {
-        static std::shared_ptr<Material> wireCubeMaterial = std::make_shared<Material>(Resources::LoadShader("core_resources/shaders/gizmos", {"_INSTANCING"}), "Wire Cube Gizmo");
-        static std::shared_ptr<Material> frustumMaterial = std::make_shared<Material>(Resources::LoadShader("core_resources/shaders/gizmos", {"_INSTANCING", "_FRUSTUM_GIZMO"}), "Frustum Gizmo");
-        static std::shared_ptr<Material> wireRectMaterial = std::make_shared<Material>(Resources::LoadShader("core_resources/shaders/gizmos", {"_INSTANCING"}), "Wire Rect Gizmo");
+        static const std::string shaderPath = "core_resources/shaders/gizmos";
 
-        wireRectMaterial->DepthDescriptor = GraphicsBackendDepthDescriptor::AlwaysPass();
-
+        std::shared_ptr<Material> material;
         switch (gizmoType)
         {
             case Gizmos::GizmoType::WIRE_CUBE:
-                return wireCubeMaterial;
+                return std::make_shared<Material>(Resources::LoadShader(shaderPath, {"_INSTANCING"}), "Wire Cube Gizmo");
             case Gizmos::GizmoType::FRUSTUM:
-                return frustumMaterial;
+                return std::make_shared<Material>(Resources::LoadShader(shaderPath, {"_INSTANCING", "_FRUSTUM_GIZMO"}), "Frustum Gizmo");
             case Gizmos::GizmoType::RECT:
-                return wireRectMaterial;
+                material = std::make_shared<Material>(Resources::LoadShader(shaderPath, {"_INSTANCING"}), "Wire Rect Gizmo");
+                material->DepthDescriptor = GraphicsBackendDepthDescriptor::AlwaysPass();
+                return material;
+            case Gizmos::GizmoType::ARROW:
+                material = std::make_shared<Material>(Resources::LoadShader(shaderPath, {"_INSTANCING"}), "Arrow Gizmo");
+                // Later passes read the scene depth, so arrows must not change it
+                material->DepthDescriptor = GraphicsBackendDepthDescriptor::AlwaysPassNoWrite();
+                return material;
         }
 
         return nullptr;
     }
+
+    std::shared_ptr<Material> GetGizmosMaterial(Gizmos::GizmoType gizmoType, const Vector4& color)
+    {
+        static std::unordered_map<Gizmos::GizmoType, MaterialsPerColor> materials;
+        static std::mutex materialsMutex;
+
+        // 2D and 3D gizmos are drawn from different worker threads
+        std::lock_guard<std::mutex> lock(materialsMutex);
+
+        std::shared_ptr<Material>& material = materials[gizmoType][color];
+        if (!material)
+        {
+            material = CreateGizmosMaterial(gizmoType);
+            if (material)
+                material->SetVector("_Color", color);
+        }
+
+        return material;
+    }
 }
 
-void Gizmos::DrawWireCube(const Matrix4x4& matrix)
+void Gizmos::DrawWireCube(const Matrix4x4& matrix, const Vector4& color)
 {
     if (!GizmosLocal::s_IsEnabled3D)
         return;
@@ -76,14 +126,14 @@ void Gizmos::DrawWireCube(const Matrix4x4& matrix)
 
     RenderQueue::Item item;
     item.Geometry = GizmosLocal::GetGizmosGeometry(GizmoType::WIRE_CUBE);
-    item.Material = GizmosLocal::GetGizmosMaterial(GizmoType::WIRE_CUBE);
+    item.Material = GizmosLocal::GetGizmosMaterial(GizmoType::WIRE_CUBE, color);
     item.Matrix = matrix;
     item.AABB = Bounds::FromPoints(std::span<Vector3>(&points[0], 8));
 
     GizmosLocal::s_3DGizmosToDraw.push_back(item);
 }
 
-void Gizmos::DrawFrustum(const Matrix4x4& matrix)
+void Gizmos::DrawFrustum(const Matrix4x4& matrix, const Vector4& color)
 {
     if (!GizmosLocal::s_IsEnabled3D)
         return;
@@ -97,14 +147,14 @@ void Gizmos::DrawFrustum(const Matrix4x4& matrix)
 
     RenderQueue::Item item;
     item.Geometry = GizmosLocal::GetGizmosGeometry(GizmoType::FRUSTUM);
-    item.Material = GizmosLocal::GetGizmosMaterial(GizmoType::FRUSTUM);
+    item.Material = GizmosLocal::GetGizmosMaterial(GizmoType::FRUSTUM, color);
     item.Matrix = matrix;
     item.AABB = Bounds::FromPoints(std::span<Vector3>(&points[0], 8));
 
     GizmosLocal::s_3DGizmosToDraw.push_back(item);
 }
 
-void Gizmos::DrawRect(const Vector2& min, const Vector2& max)
+void Gizmos::DrawRect(const Vector2& min, const Vector2& max, const Vector4& color)
 {
     if (!GizmosLocal::s_IsEnabled2D)
         return;
@@ -116,11 +166,42 @@ void Gizmos::DrawRect(const Vector2& min, const Vector2& max)
 
     RenderQueue::Item item;
     item.Geometry = GizmosLocal::GetGizmosGeometry(GizmoType::RECT);
-    item.Material = GizmosLocal::GetGizmosMaterial(GizmoType::RECT);
+    item.Material = GizmosLocal::GetGizmosMaterial(GizmoType::RECT, color);
     item.Matrix = matrix;
     item.AABB = Bounds{min3, max3};
 
     GizmosLocal::s_2DGizmosToDraw.push_back(item);
+}
+
+void Gizmos::DrawArrow(const Vector3& position, const Vector3& direction, float size, const Vector4& color)
+{
+    if (!GizmosLocal::s_ArrowMesh || direction.Normalize().Length() == 0)
+        return;
+
+    RenderQueue::Item item;
+    item.Geometry = GizmosLocal::GetGizmosGeometry(GizmoType::ARROW);
+    item.Material = GizmosLocal::GetGizmosMaterial(GizmoType::ARROW, color);
+    item.Matrix = GetArrowMatrix(position, direction, size);
+    item.AABB = item.Matrix * GizmosLocal::s_ArrowMesh->GetBounds();
+
+    GizmosLocal::s_3DGizmosToDraw.push_back(item);
+}
+
+std::shared_ptr<DrawableGeometry> Gizmos::GetArrowGeometry()
+{
+    return GizmosLocal::GetGizmosGeometry(GizmoType::ARROW);
+}
+
+Matrix4x4 Gizmos::GetArrowMatrix(const Vector3& position, const Vector3& direction, float size)
+{
+    // The arrow model looks along +Z and is round, so any up vector that isn't parallel to the direction works.
+    // TBN transforms from world space to the basis, so it is transposed to get the opposite rotation
+    const Vector3 forward = direction.Normalize();
+    const Vector3 up = std::abs(forward.y) < 0.99f ? Vector3(0, 1, 0) : Vector3(1, 0, 0);
+    const Vector3 right = Vector3::Cross(up, forward).Normalize();
+    const Matrix4x4 rotation = Matrix4x4::TBN(right, Vector3::Cross(forward, right), forward).Transpose();
+
+    return Matrix4x4::Translation(position) * rotation * Matrix4x4::Scale(Vector3(size, size, size));
 }
 
 void Gizmos::Init()
@@ -152,6 +233,9 @@ void Gizmos::Init()
 
         GizmosLocal::s_WireRectPrimitive = std::make_shared<Lines>(wireRectCorners, wireRectIndices, "WireRect");
     }
+
+    // arrow
+    GizmosLocal::s_ArrowMesh = Resources::Load<Mesh>("core_resources/models/Arrow");
 
     DeveloperConsole::AddCommand(L"Gizmos.Draw2D", &GizmosLocal::s_IsEnabled2D);
     DeveloperConsole::AddCommand(L"Gizmos.Draw3D", &GizmosLocal::s_IsEnabled3D);

@@ -1,6 +1,11 @@
 #include "common/per_draw_data.h"
 #include "common/camera_data.h"
 
+cbuffer PerMaterialData : register(b0)
+{
+    float4 _Color;
+};
+
 struct Attributes
 {
     float3 PositionOS : POSITION;
@@ -19,7 +24,7 @@ float4 vertexMain(Attributes input) : SV_Position
     return mul(_VPMatrix, worldPos);
 }
 
-half4 fragmentMain() : SV_Target
+float4 fragmentMain() : SV_Target
 {
-    return (half4) 1.0h;
+    return _Color;
 }

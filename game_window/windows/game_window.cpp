@@ -103,6 +103,10 @@ int GameWindow::GetWindowFlags() const
     // NoNavInputs keeps ImGui from claiming the keyboard while a game window is focused
     ImGuiWindowFlags flags = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoNavInputs;
 
+    // Dragging inside the image is input for the game. It would also move the window if it isn't docked
+    if (m_Hovered)
+        flags |= ImGuiWindowFlags_NoMove;
+
     // NoDocking undocks the window. NoSavedSettings keeps imgui.ini at the docked layout, in case the engine is closed while fullscreen
     if (m_Fullscreen)
         flags |= ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoSavedSettings;

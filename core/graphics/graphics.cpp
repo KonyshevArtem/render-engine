@@ -225,6 +225,11 @@ namespace Graphics
         s_RenderPasses.clear();
         s_RenderData = RenderData::GetRenderData(width, height);
 
+#if RENDER_ENGINE_EDITOR
+        // Can move the selected objects, so it has to be done before any pass is prepared
+        s_ObjectPickPass->Update(s_RenderData);
+#endif
+
         s_PrepareTask = std::make_shared<Worker::Task>();
 
         auto SchedulePrepareTask = [](const std::function<void()>& taskFunc, const std::span<const std::shared_ptr<Worker::Task>>& dependencies)
@@ -303,8 +308,7 @@ namespace Graphics
         SchedulePassPrepare(s_SelectionOutlinePass, {});
         SchedulePassPrepare(s_ShadowMapDebugPass, {});
 
-        // Picking renders the scene once more, so it is prepared and executed only on frames with a click
-        s_ObjectPickPass->UpdatePickRequest();
+        // Picking renders the scene once more, so it is prepared and executed only on frames with a pick request
         if (s_ObjectPickPass->HasPickRequest())
             SchedulePassPrepare(s_ObjectPickPass, {});
 #endif

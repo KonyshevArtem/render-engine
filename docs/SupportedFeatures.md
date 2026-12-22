@@ -44,6 +44,7 @@ Pass that draws cubemap skybox. It is executed between opaque and transparent pa
 
 Pass that draws gizmos after all rendering is done. Gizmos are enabled with a `Debug/Draw Gizmos` menu.
 It also draws outline for gameobjects that are selected in Scene Hierarchy window, regardless if gizmos are enabled or not.
+Arrows along the world axes are drawn at the average position of the selected gameobjects: red for X, green for Y and blue for Z. They have a constant size on screen. Dragging an arrow in the game view moves the selected gameobjects along its axis.
 
 By default, when gizmos enabled - AABBs of all renderers in the scene are drawn as wire boxes
 

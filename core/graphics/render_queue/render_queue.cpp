@@ -31,6 +31,9 @@ namespace RenderQueueLocal
 {
     constexpr uint32_t k_MatricesBufferElementSize = 2 * sizeof(Matrix4x4);
 
+    // In entries. OpenGL requires offsets of typed buffer views to be aligned, and 256 bytes is the largest alignment it can ask for
+    constexpr uint32_t k_InstancedEntriesAlignment = 256 / sizeof(uint32_t);
+
     std::size_t GetDrawCallInstancingHash(const DrawCallInfo &drawCallInfo)
     {
         const std::size_t materialHash = std::hash<const Material *> {}(drawCallInfo.Material);
@@ -337,14 +340,25 @@ void RenderQueue::BatchDrawCalls()
         --i;
     }
 
-    uint32_t totalInstancesCount = 0;
+    std::vector<uint32_t> entriesOffsets;
+    entriesOffsets.reserve(m_DrawCalls.size());
     for (const DrawCallInfo& info : m_DrawCalls)
     {
-        if (info.Instanced)
-            totalInstancesCount += info.MatricesBufferViews.size();
+        if (!info.Instanced)
+            continue;
+
+        // Pad the previous draw call, so that the view of this one starts at an aligned offset
+        const uint32_t alignment = RenderQueueLocal::k_InstancedEntriesAlignment;
+        const uint32_t offset = (m_InstancedMatricesEntries.size() + alignment - 1) / alignment * alignment;
+        m_InstancedMatricesEntries.resize(offset);
+        entriesOffsets.push_back(offset);
+
+        m_InstancedMatricesEntriesCounts.push_back(info.MatricesBufferViews.size());
+        for (const std::shared_ptr<GraphicsBufferView>& view : info.MatricesBufferViews)
+            m_InstancedMatricesEntries.push_back(RenderQueueLocal::GetEntryFromBufferView(view));
     }
 
-    const uint32_t requiredBufferSize = totalInstancesCount * sizeof(uint32_t);
+    const uint32_t requiredBufferSize = m_InstancedMatricesEntries.size() * sizeof(uint32_t);
     if (!m_InstancedMatricesEntriesBuffer || m_InstancedMatricesEntriesBuffer->GetSize() < requiredBufferSize)
     {
         GraphicsBackendBufferDescriptor descriptor{};
@@ -354,23 +368,15 @@ void RenderQueue::BatchDrawCalls()
         m_InstancedMatricesEntriesBuffer = std::make_shared<GraphicsBuffer>(descriptor, "RenderQueue/InstancedMatricesEntries");
     }
 
-    uint32_t instancesEntriesOffset = 0;
+    size_t instancedDrawCallIndex = 0;
     for (DrawCallInfo& info : m_DrawCalls)
     {
         if (!info.Instanced)
             continue;
 
-        const uint32_t instancesCount = info.MatricesBufferViews.size();
-
-        m_InstancedMatricesEntries.reserve(instancesCount);
-        m_InstancedMatricesEntriesCounts.push_back(instancesCount);
-        for (const std::shared_ptr<GraphicsBufferView>& view : info.MatricesBufferViews)
-            m_InstancedMatricesEntries.push_back(RenderQueueLocal::GetEntryFromBufferView(view));
-        
-        const GraphicsBackendBufferViewDescriptor descriptor = GraphicsBackendBufferViewDescriptor::Typed(TextureInternalFormat::R32F, instancesCount, instancesEntriesOffset * sizeof(uint32_t), false);
+        const uint32_t offset = entriesOffsets[instancedDrawCallIndex++];
+        const GraphicsBackendBufferViewDescriptor descriptor = GraphicsBackendBufferViewDescriptor::Typed(TextureInternalFormat::R32F, info.MatricesBufferViews.size(), offset * sizeof(uint32_t), false);
         info.InstancedMatricesEntriesView = std::make_shared<GraphicsBufferView>(m_InstancedMatricesEntriesBuffer, descriptor, "RenderQueue/InstancedMatricesEntriesView");
-
-        instancesEntriesOffset += instancesCount;
     }
 }
 

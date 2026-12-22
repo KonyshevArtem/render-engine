@@ -25,11 +25,18 @@
 namespace BaseBackendLocal
 {
     template<typename T>
-    void DeleteResources(std::vector<T>& deletedResources, const std::function<void(T&)>& deleteFunction)
+    void DeleteResources(std::vector<T>& deletedResources, std::mutex& mutex, const std::function<void(T&)>& deleteFunction)
     {
-	    for (T& resource : deletedResources)
-		    deleteFunction(resource);
-        deletedResources.clear();
+        // Other threads can add resources at any time, and delete functions can add more resources themselves,
+        // so take the current ones and delete them without holding the lock. The ones added meanwhile are deleted next time
+        std::vector<T> resources;
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            resources.swap(deletedResources);
+        }
+
+        for (T& resource : resources)
+            deleteFunction(resource);
     }
 }
 
@@ -91,14 +98,6 @@ void GraphicsBackendBase::DeleteTextureView(const GraphicsBackendTextureView& te
     std::lock_guard<std::mutex> lock(m_DeletedTextureViewsMutex);
 
     m_DeletedTextureViews.emplace_back(textureView);
-
-    auto Predicate = [&textureView](const std::pair<uint32_t, GraphicsBackendTextureView>& pair)
-        {
-            return pair.second.TextureView == textureView.TextureView;
-        };
-
-    std::erase_if(m_BoundTextures, Predicate);
-    std::erase_if(m_BoundRWTextures, Predicate);
 }
 
 void GraphicsBackendBase::DeleteSampler(const GraphicsBackendSampler& sampler)
@@ -106,11 +105,6 @@ void GraphicsBackendBase::DeleteSampler(const GraphicsBackendSampler& sampler)
     std::lock_guard<std::mutex> lock(m_DeletedSamplersMutex);
 
     m_DeletedSamplers.emplace_back(sampler);
-
-    std::erase_if(m_BoundSamplers, [&sampler](const auto& pair)
-    {
-        return pair.second.Sampler == sampler.Sampler;
-    });
 }
 
 void GraphicsBackendBase::DeleteBuffer(const GraphicsBackendBuffer& buffer)
@@ -118,13 +112,6 @@ void GraphicsBackendBase::DeleteBuffer(const GraphicsBackendBuffer& buffer)
     std::lock_guard<std::mutex> lock(m_DeletedBuffersMutex);
 
     m_DeletedBuffers.emplace_back(buffer);
-
-    auto Predicate = [&buffer](const std::pair<uint32_t, BufferBindInfo>& pair)
-    {
-        return pair.second.Buffer.Buffer == buffer.Buffer;
-    };
-
-    std::erase_if(m_BoundConstantBuffers, Predicate);
 }
 
 void GraphicsBackendBase::DeleteBufferView(const GraphicsBackendBufferView& bufferView)
@@ -132,14 +119,6 @@ void GraphicsBackendBase::DeleteBufferView(const GraphicsBackendBufferView& buff
     std::lock_guard<std::mutex> lock(m_DeletedBufferViewsMutex);
 
     m_DeletedBufferViews.emplace_back(bufferView);
-
-    auto Predicate = [&bufferView](const std::pair<uint32_t, GraphicsBackendBufferView>& pair)
-	{
-	    return pair.second.BufferView == bufferView.BufferView;
-	};
-
-	std::erase_if(m_BoundBuffers, Predicate);
-	std::erase_if(m_BoundRWBuffers, Predicate);
 }
 
 void GraphicsBackendBase::DeleteGeometry(const GraphicsBackendGeometry &geometry)
@@ -245,15 +224,44 @@ void GraphicsBackendBase::BindResources()
 
 void GraphicsBackendBase::DeleteResources()
 {
-    BaseBackendLocal::DeleteResources<GraphicsBackendTexture>(m_DeletedTextures, [this](GraphicsBackendTexture& texture) { DeleteTexture_Internal(texture); });
-    BaseBackendLocal::DeleteResources<GraphicsBackendSampler>(m_DeletedSamplers, [this](GraphicsBackendSampler& sampler) { DeleteSampler_Internal(sampler); });
-    BaseBackendLocal::DeleteResources<GraphicsBackendBuffer>(m_DeletedBuffers, [this](GraphicsBackendBuffer& buffer) { DeleteBuffer_Internal(buffer); });
-    BaseBackendLocal::DeleteResources<GraphicsBackendBufferView>(m_DeletedBufferViews, [this](GraphicsBackendBufferView& bufferView) { DeleteBufferView_Internal(bufferView); });
-    BaseBackendLocal::DeleteResources<GraphicsBackendGeometry>(m_DeletedGeometries, [this](GraphicsBackendGeometry& geometry) { DeleteGeometry_Internal(geometry); });
-    BaseBackendLocal::DeleteResources<GraphicsBackendShaderObject>(m_DeletedShaders, [this](GraphicsBackendShaderObject& shader) { DeleteShader_Internal(shader); });
-    BaseBackendLocal::DeleteResources<GraphicsBackendProgram>(m_DeletedPrograms, [this](GraphicsBackendProgram& program) { DeleteProgram_Internal(program); });
-    BaseBackendLocal::DeleteResources<GraphicsBackendBLAS>(m_DeletedBLASes, [this](GraphicsBackendBLAS& BLAS) { DeleteBLAS_Internal(BLAS); });
-    BaseBackendLocal::DeleteResources<GraphicsBackendTLAS>(m_DeletedTLASes, [this](GraphicsBackendTLAS& TLAS) { DeleteTLAS_Internal(TLAS); });
+    // Resources are unbound here and not in the Delete functions, because those are called from any thread
+    // and only the main thread can access bound resources.
+    // Texture views keep their texture alive, so a texture is added after its views. Processing textures first guarantees that
+    // views of a deleted texture are unbound in the same call
+    BaseBackendLocal::DeleteResources<GraphicsBackendTexture>(m_DeletedTextures, m_DeletedTexturesMutex, [this](GraphicsBackendTexture& texture) { DeleteTexture_Internal(texture); });
+    BaseBackendLocal::DeleteResources<GraphicsBackendTextureView>(m_DeletedTextureViews, m_DeletedTextureViewsMutex, [this](GraphicsBackendTextureView& textureView)
+    {
+        auto isDeleted = [&textureView](const auto& pair) { return pair.second.TextureView == textureView.TextureView; };
+        std::erase_if(m_BoundTextures, isDeleted);
+        std::erase_if(m_BoundRWTextures, isDeleted);
+        DeleteTextureView_Internal(textureView);
+    });
+    BaseBackendLocal::DeleteResources<GraphicsBackendSampler>(m_DeletedSamplers, m_DeletedSamplersMutex, [this](GraphicsBackendSampler& sampler)
+    {
+        std::erase_if(m_BoundSamplers, [&sampler](const auto& pair) { return pair.second.Sampler == sampler.Sampler; });
+        DeleteSampler_Internal(sampler);
+    });
+    BaseBackendLocal::DeleteResources<GraphicsBackendBuffer>(m_DeletedBuffers, m_DeletedBuffersMutex, [this](GraphicsBackendBuffer& buffer)
+    {
+        std::erase_if(m_BoundConstantBuffers, [&buffer](const auto& pair) { return pair.second.Buffer.Buffer == buffer.Buffer; });
+        DeleteBuffer_Internal(buffer);
+    });
+    BaseBackendLocal::DeleteResources<GraphicsBackendBufferView>(m_DeletedBufferViews, m_DeletedBufferViewsMutex, [this](GraphicsBackendBufferView& bufferView)
+    {
+        auto isDeleted = [&bufferView](const auto& pair) { return pair.second.BufferView == bufferView.BufferView; };
+        std::erase_if(m_BoundBuffers, isDeleted);
+        std::erase_if(m_BoundRWBuffers, isDeleted);
+        DeleteBufferView_Internal(bufferView);
+    });
+    BaseBackendLocal::DeleteResources<GraphicsBackendGeometry>(m_DeletedGeometries, m_DeletedGeometriesMutex, [this](GraphicsBackendGeometry& geometry) { DeleteGeometry_Internal(geometry); });
+    BaseBackendLocal::DeleteResources<GraphicsBackendShaderObject>(m_DeletedShaders, m_DeletedShadersMutex, [this](GraphicsBackendShaderObject& shader) { DeleteShader_Internal(shader); });
+    BaseBackendLocal::DeleteResources<GraphicsBackendProgram>(m_DeletedPrograms, m_DeletedProgramsMutex, [this](GraphicsBackendProgram& program) { DeleteProgram_Internal(program); });
+    BaseBackendLocal::DeleteResources<GraphicsBackendBLAS>(m_DeletedBLASes, m_DeletedBLASesMutex, [this](GraphicsBackendBLAS& BLAS) { DeleteBLAS_Internal(BLAS); });
+    BaseBackendLocal::DeleteResources<GraphicsBackendTLAS>(m_DeletedTLASes, m_DeletedTLASesMutex, [this](GraphicsBackendTLAS& TLAS)
+    {
+        std::erase_if(m_BoundTLASes, [&TLAS](const auto& pair) { return pair.second.TLAS == TLAS.TLAS; });
+        DeleteTLAS_Internal(TLAS);
+    });
 }
 
 void GraphicsBackendBase::BindTexture(const GraphicsBackendTextureView& textureView, uint32_t index)
@@ -786,9 +794,4 @@ void GraphicsBackendBase::DeleteTLAS(GraphicsBackendTLAS& TLAS)
 {
     std::lock_guard<std::mutex> lock(m_DeletedTLASesMutex);
     m_DeletedTLASes.emplace_back(TLAS);
-
-    std::erase_if(m_BoundTLASes, [&TLAS](const auto& pair)
-        {
-            return pair.second.TLAS == TLAS.TLAS;
-        });
 }

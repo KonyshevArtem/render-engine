@@ -42,8 +42,9 @@ namespace RenderQueueLocal
     {
         Profiler::Marker _("RenderQueue::SortDrawCalls");
 
-        const Matrix4x4 invViewProjection = viewProjectionMatrix.Invert();
-        const Vector4 cameraDirection = invViewProjection * Vector4(0, 0, 1, 0);
+        // The third row of the matrix gives clip space Z, which grows along the camera forward vector
+        // for both perspective and orthographic projections
+        const Vector3 cameraDirection = Vector3(viewProjectionMatrix.m02, viewProjectionMatrix.m12, viewProjectionMatrix.m22).Normalize();
 
         if (sortMode != DrawCallSortMode::NO_SORTING)
             std::sort(outDrawCalls.begin(), outDrawCalls.end(), DrawCallComparer {sortMode, cameraDirection});

@@ -176,7 +176,7 @@ void ObjectPickPass::Prepare(RenderData& renderData)
 
 void ObjectPickPass::PrepareAxes(const RenderData& renderData)
 {
-    const std::shared_ptr<DrawableGeometry> geometry = Gizmos::GetArrowGeometry();
+    const std::shared_ptr<DrawableGeometry> geometry = SelectionAxes::GetMode() == SelectionAxes::Mode::SCALE ? Gizmos::GetArrowCubeGeometry() : Gizmos::GetArrowGeometry();
     if (!geometry)
         return;
 

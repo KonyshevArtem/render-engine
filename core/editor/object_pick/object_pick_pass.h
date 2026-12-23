@@ -23,7 +23,7 @@ class DrawableGeometry;
 
 // Editor-only pass that finds what is under the mouse. Runs only on frames with a pick request:
 // - when the left button is pressed, draws the axis arrows of the selected objects. If the mouse then moves,
-//   the selected objects are dragged along the axis of the arrow it was pressed on
+//   the selected objects are moved or scaled along the axis of the arrow it was pressed on
 // - when the button is released without moving the mouse, draws every renderer and selects the object
 // Everything is drawn one draw each, without instancing, into an id texture. A compute shader copies the id under
 // the cursor into a buffer, which is copied to a readback buffer and read on the CPU

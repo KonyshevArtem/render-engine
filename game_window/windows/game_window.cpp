@@ -2,6 +2,7 @@
 
 #include "game_window.h"
 #include "graphics/graphics.h"
+#include "editor/gizmos/selection_axes.h"
 #include "texture/texture_view.h"
 #include "graphics_backend_api.h"
 #include "imgui.h"
@@ -17,6 +18,24 @@ namespace GameWindowLocal
     GameWindow* s_LastFocused = nullptr;
     GameWindow* s_FullscreenWindow = nullptr;
     ImGuiID s_DefaultDockId = 0;
+
+    // One button of a group where the button of the current mode stays pressed
+    void DrawSelectionModeButton(const char* label, SelectionAxes::Mode mode)
+    {
+        const bool isCurrent = SelectionAxes::GetMode() == mode;
+        if (isCurrent)
+        {
+            const ImVec4 color = ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive);
+            ImGui::PushStyleColor(ImGuiCol_Button, color);
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, color);
+        }
+
+        if (ImGui::Button(label))
+            SelectionAxes::SetMode(mode);
+
+        if (isCurrent)
+            ImGui::PopStyleColor(2);
+    }
 }
 
 GameWindow::GameWindow() :
@@ -168,6 +187,13 @@ void GameWindow::OnAfterBegin()
 
 void GameWindow::DrawTopBar()
 {
+    GameWindowLocal::DrawSelectionModeButton("Position", SelectionAxes::Mode::POSITION);
+    ImGui::SameLine(0, 1);
+    GameWindowLocal::DrawSelectionModeButton("Scale", SelectionAxes::Mode::SCALE);
+
+    // Vertical inside a menu bar
+    ImGui::Separator();
+
     if (ImGui::Button(m_Fullscreen ? "Exit Fullscreen" : "Fullscreen"))
         SetFullscreen(!m_Fullscreen);
 }

@@ -1,17 +1,21 @@
 #if RENDER_ENGINE_EDITOR
 
 #include "selection_drag.h"
-#include "editor/gizmos/selection_axes.h"
 #include "editor/hierarchy.h"
 #include "gameObject/gameObject.h"
 #include "graphics/render_data.h"
 
+#include <algorithm>
+#include <cmath>
 #include <unordered_set>
 
 namespace SelectionDragLocal
 {
     // Squared sine of the smallest angle between the mouse ray and the axis, about 1 degree
     constexpr float k_MinAxisAngleSinSqr = 0.0003f;
+
+    // Keeps the matrices of scaled gameObjects invertible
+    constexpr float k_MinScaleFactor = 0.01f;
 
     bool HasSelectedParent(const std::shared_ptr<GameObject>& gameObject)
     {
@@ -23,6 +27,35 @@ namespace SelectionDragLocal
         }
 
         return false;
+    }
+
+    // Finds the local axis closest to each world axis. Every local axis is used once, so all of them can be scaled for any rotation
+    std::array<int, 3> GetClosestLocalAxes(const Matrix4x4& localToWorldMatrix)
+    {
+        // Keeps the order of the axes when several are equally close, for example after a 45 degrees rotation
+        constexpr float tolerance = 0.001f;
+
+        std::array<int, 3> localAxes = { 0, 1, 2 };
+        std::array<int, 3> closestAxes = localAxes;
+        float maxAlignment = 0;
+        do
+        {
+            float alignment = 0;
+            for (int worldAxis = 0; worldAxis < 3; ++worldAxis)
+            {
+                const Vector3 localDirection = Vector3(localToWorldMatrix * SelectionAxes::GetAxisDirection(localAxes[worldAxis]).ToVector4(0)).Normalize();
+                alignment += std::abs(Vector3::Dot(localDirection, SelectionAxes::GetAxisDirection(worldAxis)));
+            }
+
+            if (alignment > maxAlignment + tolerance)
+            {
+                maxAlignment = alignment;
+                closestAxes = localAxes;
+            }
+        }
+        while (std::next_permutation(localAxes.begin(), localAxes.end()));
+
+        return closestAxes;
     }
 
     // Matrices are updated on first use, and passes use them from several threads
@@ -40,18 +73,23 @@ namespace SelectionDragLocal
 bool SelectionDrag::Begin(const RenderData& renderData, const Vector2& mousePosition)
 {
     m_Objects.clear();
-    if (!SelectionAxes::GetPivot(m_Pivot))
+
+    const std::vector<SelectionAxes::Arrow> arrows = SelectionAxes::GetArrows(renderData);
+    if (arrows.empty())
         return false;
 
+    m_Mode = SelectionAxes::GetMode();
+    m_Pivot = arrows.front().Position;
+    m_ArrowSize = arrows.front().Size;
     m_StartRay = GetMouseRay(renderData, mousePosition);
 
     for (const std::shared_ptr<GameObject>& go : Hierarchy::GetSelectedGameObjects())
     {
-        // Children move together with their parents
+        // Children move and scale together with their parents
         if (!go || !go->IsActiveInHierarchy() || SelectionDragLocal::HasSelectedParent(go))
             continue;
 
-        m_Objects.push_back({ go, go->GetPosition() });
+        m_Objects.push_back({ go, go->GetPosition(), go->GetLocalScale(), SelectionDragLocal::GetClosestLocalAxes(go->GetLocalToWorldMatrix()) });
     }
 
     return true;
@@ -69,6 +107,7 @@ void SelectionDrag::Update(const RenderData& renderData, const Vector2& mousePos
         return;
 
     const Vector3 offset = direction * (distance - startDistance);
+    const float scaleFactor = std::max(1 + (distance - startDistance) / m_ArrowSize, SelectionDragLocal::k_MinScaleFactor);
 
     // Close to the vanishing point of the axis a small mouse movement is a huge distance, so don't let objects leave the camera range
     const float depth = (renderData.ViewMatrix * (m_Pivot + offset).ToVector4(1)).z;
@@ -81,7 +120,10 @@ void SelectionDrag::Update(const RenderData& renderData, const Vector2& mousePos
         if (!go)
             continue;
 
-        go->SetPosition(draggedObject.StartPosition + offset);
+        if (m_Mode == SelectionAxes::Mode::SCALE)
+            go->SetLocalScale(draggedObject.StartLocalScale * (Vector3::One() + SelectionAxes::GetAxisDirection(draggedObject.LocalAxes[axis]) * (scaleFactor - 1)));
+        else
+            go->SetPosition(draggedObject.StartPosition + offset);
         SelectionDragLocal::ValidateMatrices(go);
     }
 }

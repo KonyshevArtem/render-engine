@@ -51,6 +51,7 @@ namespace GizmosLocal
     std::shared_ptr<Lines> s_WireCubePrimitive;
     std::shared_ptr<Lines> s_WireRectPrimitive;
     std::shared_ptr<Mesh> s_ArrowMesh;
+    std::shared_ptr<Mesh> s_ArrowCubeMesh;
     std::vector<RenderQueue::Item> s_3DGizmosToDraw;
     std::vector<RenderQueue::Item> s_2DGizmosToDraw;
 
@@ -65,6 +66,8 @@ namespace GizmosLocal
                 return s_WireRectPrimitive;
             case Gizmos::GizmoType::ARROW:
                 return s_ArrowMesh;
+            case Gizmos::GizmoType::ARROW_CUBE:
+                return s_ArrowCubeMesh;
         }
 
         return nullptr;
@@ -86,7 +89,8 @@ namespace GizmosLocal
                 material->DepthDescriptor = GraphicsBackendDepthDescriptor::AlwaysPass();
                 return material;
             case Gizmos::GizmoType::ARROW:
-                material = std::make_shared<Material>(Resources::LoadShader(shaderPath, {"_INSTANCING"}), "Arrow Gizmo");
+            case Gizmos::GizmoType::ARROW_CUBE:
+                material = std::make_shared<Material>(Resources::LoadShader(shaderPath, {"_INSTANCING"}), gizmoType == Gizmos::GizmoType::ARROW ? "Arrow Gizmo" : "Arrow Cube Gizmo");
                 // Later passes read the scene depth, so arrows must not change it
                 material->DepthDescriptor = GraphicsBackendDepthDescriptor::AlwaysPassNoWrite();
                 return material;
@@ -112,6 +116,20 @@ namespace GizmosLocal
         }
 
         return material;
+    }
+
+    void DrawArrowMesh(Gizmos::GizmoType gizmoType, const std::shared_ptr<Mesh>& mesh, const Vector3& position, const Vector3& direction, float size, const Vector4& color)
+    {
+        if (!mesh || direction.Normalize().Length() == 0)
+            return;
+
+        RenderQueue::Item item;
+        item.Geometry = GetGizmosGeometry(gizmoType);
+        item.Material = GetGizmosMaterial(gizmoType, color);
+        item.Matrix = Gizmos::GetArrowMatrix(position, direction, size);
+        item.AABB = item.Matrix * mesh->GetBounds();
+
+        s_3DGizmosToDraw.push_back(item);
     }
 }
 
@@ -175,16 +193,12 @@ void Gizmos::DrawRect(const Vector2& min, const Vector2& max, const Vector4& col
 
 void Gizmos::DrawArrow(const Vector3& position, const Vector3& direction, float size, const Vector4& color)
 {
-    if (!GizmosLocal::s_ArrowMesh || direction.Normalize().Length() == 0)
-        return;
+    GizmosLocal::DrawArrowMesh(GizmoType::ARROW, GizmosLocal::s_ArrowMesh, position, direction, size, color);
+}
 
-    RenderQueue::Item item;
-    item.Geometry = GizmosLocal::GetGizmosGeometry(GizmoType::ARROW);
-    item.Material = GizmosLocal::GetGizmosMaterial(GizmoType::ARROW, color);
-    item.Matrix = GetArrowMatrix(position, direction, size);
-    item.AABB = item.Matrix * GizmosLocal::s_ArrowMesh->GetBounds();
-
-    GizmosLocal::s_3DGizmosToDraw.push_back(item);
+void Gizmos::DrawArrowCube(const Vector3& position, const Vector3& direction, float size, const Vector4& color)
+{
+    GizmosLocal::DrawArrowMesh(GizmoType::ARROW_CUBE, GizmosLocal::s_ArrowCubeMesh, position, direction, size, color);
 }
 
 std::shared_ptr<DrawableGeometry> Gizmos::GetArrowGeometry()
@@ -192,9 +206,14 @@ std::shared_ptr<DrawableGeometry> Gizmos::GetArrowGeometry()
     return GizmosLocal::GetGizmosGeometry(GizmoType::ARROW);
 }
 
+std::shared_ptr<DrawableGeometry> Gizmos::GetArrowCubeGeometry()
+{
+    return GizmosLocal::GetGizmosGeometry(GizmoType::ARROW_CUBE);
+}
+
 Matrix4x4 Gizmos::GetArrowMatrix(const Vector3& position, const Vector3& direction, float size)
 {
-    // The arrow model looks along +Z and is round, so any up vector that isn't parallel to the direction works.
+    // Arrow models look along +Z. The up vector only sets how the arrow is turned around its direction, so any vector that isn't parallel to it works.
     // TBN transforms from world space to the basis, so it is transposed to get the opposite rotation
     const Vector3 forward = direction.Normalize();
     const Vector3 up = std::abs(forward.y) < 0.99f ? Vector3(0, 1, 0) : Vector3(1, 0, 0);
@@ -234,8 +253,9 @@ void Gizmos::Init()
         GizmosLocal::s_WireRectPrimitive = std::make_shared<Lines>(wireRectCorners, wireRectIndices, "WireRect");
     }
 
-    // arrow
+    // arrows
     GizmosLocal::s_ArrowMesh = Resources::Load<Mesh>("core_resources/models/Arrow");
+    GizmosLocal::s_ArrowCubeMesh = Resources::Load<Mesh>("core_resources/models/ArrowCube");
 
     DeveloperConsole::AddCommand(L"Gizmos.Draw2D", &GizmosLocal::s_IsEnabled2D);
     DeveloperConsole::AddCommand(L"Gizmos.Draw3D", &GizmosLocal::s_IsEnabled3D);

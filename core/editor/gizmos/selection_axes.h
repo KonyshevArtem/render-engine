@@ -14,6 +14,16 @@ struct RenderData;
 // so that both use the same arrows
 namespace SelectionAxes
 {
+    // What dragging an arrow changes. Position arrows have a regular head, scale arrows have a cube
+    enum class Mode
+    {
+        POSITION,
+        SCALE
+    };
+
+    Mode GetMode();
+    void SetMode(Mode mode);
+
     struct Arrow
     {
         // 0 - X, 1 - Y, 2 - Z

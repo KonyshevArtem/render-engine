@@ -14,6 +14,18 @@ namespace SelectionAxesLocal
 
     // Length of the arrows relative to the viewport height
     constexpr float k_ScreenSize = 0.1f;
+
+    SelectionAxes::Mode s_Mode = SelectionAxes::Mode::POSITION;
+}
+
+SelectionAxes::Mode SelectionAxes::GetMode()
+{
+    return SelectionAxesLocal::s_Mode;
+}
+
+void SelectionAxes::SetMode(Mode mode)
+{
+    SelectionAxesLocal::s_Mode = mode;
 }
 
 Vector3 SelectionAxes::GetAxisDirection(int axis)

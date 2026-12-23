@@ -22,6 +22,7 @@ namespace Gizmos
         FRUSTUM,
         RECT,
         ARROW,
+        ARROW_CUBE,
     };
 
     void DrawWireCube(const Matrix4x4& matrix, const Vector4& color = Vector4(1, 1, 1, 1));
@@ -30,8 +31,12 @@ namespace Gizmos
     // Size is the arrow length in world units. Arrows are drawn on top of the scene, even if 3D gizmos are disabled
     void DrawArrow(const Vector3& position, const Vector3& direction, float size, const Vector4& color = Vector4(1, 1, 1, 1));
 
-    // Geometry and model matrix DrawArrow uses, for drawing the same arrow in other passes
+    // Same as DrawArrow, but with a cube instead of the arrow head
+    void DrawArrowCube(const Vector3& position, const Vector3& direction, float size, const Vector4& color = Vector4(1, 1, 1, 1));
+
+    // Geometries and model matrix DrawArrow and DrawArrowCube use, for drawing the same arrows in other passes
     std::shared_ptr<DrawableGeometry> GetArrowGeometry();
+    std::shared_ptr<DrawableGeometry> GetArrowCubeGeometry();
     Matrix4x4 GetArrowMatrix(const Vector3& position, const Vector3& direction, float size);
 
     void Init();

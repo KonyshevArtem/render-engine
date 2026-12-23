@@ -3,20 +3,25 @@
 
 #if RENDER_ENGINE_EDITOR
 
+#include "editor/gizmos/selection_axes.h"
 #include "vector2/vector2.h"
 #include "vector3/vector3.h"
 
+#include <array>
 #include <memory>
 #include <vector>
 
 struct RenderData;
 class GameObject;
 
-// Moves the selected gameObjects along a world axis, keeping the point of the axis that was grabbed under the mouse
+// Moves or scales the selected gameObjects along a world axis, depending on the SelectionAxes mode.
+// - Moving keeps the point of the axis that was grabbed under the mouse
+// - Scaling multiplies the local scale: dragging by the length of the arrow away from the pivot doubles it. A scale only works along
+//   local axes, so each gameObject is scaled along the one closest to the world axis, around its own position
 class SelectionDrag
 {
 public:
-    // Remembers the mouse ray and the positions of the selected gameObjects. Mouse positions are in pixels of the rendered image,
+    // Remembers the mouse ray and the transforms of the selected gameObjects. Mouse positions are in pixels of the rendered image,
     // with the origin at the top-left corner. Returns false if there is nothing to drag
     bool Begin(const RenderData& renderData, const Vector2& mousePosition);
     // Call before passes are prepared, because they read transforms from worker threads
@@ -34,9 +39,14 @@ private:
     {
         std::weak_ptr<GameObject> Object;
         Vector3 StartPosition;
+        Vector3 StartLocalScale;
+        // Local axis closest to each world axis
+        std::array<int, 3> LocalAxes;
     };
 
+    SelectionAxes::Mode m_Mode = SelectionAxes::Mode::POSITION;
     Vector3 m_Pivot;
+    float m_ArrowSize = 0;
     Ray m_StartRay;
     std::vector<DraggedObject> m_Objects;
 

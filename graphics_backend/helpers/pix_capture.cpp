@@ -24,7 +24,14 @@ namespace PixCapture
     {
         s_CapturerModule = PIXLoadLatestWinPixGpuCapturerLibrary();
         if (s_CapturerModule)
+        {
             Debug::LogInfo("[GraphicsBackend] PIX GPU capturer loaded");
+
+            // Hides the PIX overlay in the top left corner of the window
+            const HRESULT result = PIXSetHUDOptions(PIX_HUD_SHOW_ON_NO_WINDOWS);
+            if (FAILED(result))
+                Debug::LogErrorFormat("[GraphicsBackend] Failed to hide PIX HUD (HRESULT 0x{:08X})", static_cast<uint32_t>(result));
+        }
         else
             Debug::LogErrorFormat("[GraphicsBackend] Failed to load PIX GPU capturer (error {}). Is PIX installed?", GetLastError());
     }

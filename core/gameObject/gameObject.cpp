@@ -6,6 +6,7 @@
 #if RENDER_ENGINE_EDITOR
 #include "editor/hierarchy.h"
 #endif
+#include <limits>
 
 std::shared_ptr<GameObject> GameObject::Create(const std::string &name, std::shared_ptr<Scene> scene)
 {
@@ -55,6 +56,22 @@ void GameObject::Destroy()
     RemoveGameObjectFromCollection(this, collection);
 }
 
+// Local scale along one axis that makes the axis as long in world space as it was before.
+// _unscaledAxis is the world axis of the gameObject with a local scale of 1.
+float CalcLocalScaleForAxis(const Vector4 &_oldAxis, const Vector4 &_unscaledAxis, float _fallback)
+{
+    const Vector3 oldAxis        = _oldAxis;
+    const Vector3 unscaledAxis   = _unscaledAxis;
+    const float   unscaledLength = unscaledAxis.Length();
+
+    // the new parent is flattened along this axis, so no local scale can restore the world one
+    if (unscaledLength < std::numeric_limits<float>::epsilon())
+        return _fallback;
+
+    const float scale = oldAxis.Length() / unscaledLength;
+    return Vector3::Dot(oldAxis, unscaledAxis) < 0 ? -scale : scale; // keep mirroring
+}
+
 GameObject::GameObject(std::string name, std::shared_ptr<Scene> scene) :
     Name(std::move(name)),
     m_Scene(scene)
@@ -81,6 +98,7 @@ void GameObject::SetParent(const std::shared_ptr<GameObject> &newParent, int _in
     auto thisPtr = shared_from_this(); // make pointer copy before removing gameObject from children
     auto pos = GetPosition();
     auto rot = GetRotation();
+    const Matrix4x4 oldLocalToWorld = GetLocalToWorldMatrix();
 
     auto &oldCollection = oldParent ? oldParent->Children : m_Scene.lock()->GetRootGameObjects();
     int oldIndex = RemoveGameObjectFromCollection(this, oldCollection);
@@ -102,8 +120,23 @@ void GameObject::SetParent(const std::shared_ptr<GameObject> &newParent, int _in
         newCollection.insert(it, thisPtr);
     }
 
+    // only the order among siblings has changed
+    if (oldParent == newParent)
+        return;
+
     SetPosition(pos);
     SetRotation(rot);
+
+    // World scale is measured from the matrices, because a product of local scales is wrong
+    // when the gameObject is rotated relative to a non-uniformly scaled parent
+    const Vector3 oldLocalScale = m_LocalScale;
+    SetLocalScale(Vector3::One());
+    const Matrix4x4 &unscaled = GetLocalToWorldMatrix();
+    SetLocalScale({
+            CalcLocalScaleForAxis(oldLocalToWorld * Vector4(1, 0, 0, 0), unscaled * Vector4(1, 0, 0, 0), oldLocalScale.x),
+            CalcLocalScaleForAxis(oldLocalToWorld * Vector4(0, 1, 0, 0), unscaled * Vector4(0, 1, 0, 0), oldLocalScale.y),
+            CalcLocalScaleForAxis(oldLocalToWorld * Vector4(0, 0, 1, 0), unscaled * Vector4(0, 0, 1, 0), oldLocalScale.z),
+    });
 }
 
 void GameObject::AddComponent(std::shared_ptr<Component> component)

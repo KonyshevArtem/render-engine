@@ -43,9 +43,21 @@ void GizmosPass::Prepare(RenderData& renderData)
             }
         }
 
-        const auto drawArrow = SelectionAxes::GetMode() == SelectionAxes::Mode::SCALE ? Gizmos::DrawArrowCube : Gizmos::DrawArrow;
-        for (const SelectionAxes::Arrow& arrow : SelectionAxes::GetArrows(renderData))
-            drawArrow(arrow.Position, arrow.Direction, arrow.Size, arrow.Color);
+        for (const SelectionAxes::Handle& handle : SelectionAxes::GetHandles(renderData))
+        {
+            switch (SelectionAxes::GetMode())
+            {
+                case SelectionAxes::Mode::POSITION:
+                    Gizmos::DrawArrow(handle.Position, handle.Direction, handle.Size, handle.Color);
+                    break;
+                case SelectionAxes::Mode::ROTATION:
+                    Gizmos::DrawDisk(handle.Position, handle.Direction, handle.Size, handle.Color);
+                    break;
+                case SelectionAxes::Mode::SCALE:
+                    Gizmos::DrawArrowCube(handle.Position, handle.Direction, handle.Size, handle.Color);
+                    break;
+            }
+        }
 
         if (Gizmos::Get3DGizmosToDraw().empty())
         {

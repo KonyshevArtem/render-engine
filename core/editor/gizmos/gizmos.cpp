@@ -52,6 +52,7 @@ namespace GizmosLocal
     std::shared_ptr<Lines> s_WireRectPrimitive;
     std::shared_ptr<Mesh> s_ArrowMesh;
     std::shared_ptr<Mesh> s_ArrowCubeMesh;
+    std::shared_ptr<Mesh> s_DiskMesh;
     std::vector<RenderQueue::Item> s_3DGizmosToDraw;
     std::vector<RenderQueue::Item> s_2DGizmosToDraw;
 
@@ -68,6 +69,8 @@ namespace GizmosLocal
                 return s_ArrowMesh;
             case Gizmos::GizmoType::ARROW_CUBE:
                 return s_ArrowCubeMesh;
+            case Gizmos::GizmoType::DISK:
+                return s_DiskMesh;
         }
 
         return nullptr;
@@ -90,8 +93,9 @@ namespace GizmosLocal
                 return material;
             case Gizmos::GizmoType::ARROW:
             case Gizmos::GizmoType::ARROW_CUBE:
-                material = std::make_shared<Material>(Resources::LoadShader(shaderPath, {"_INSTANCING"}), gizmoType == Gizmos::GizmoType::ARROW ? "Arrow Gizmo" : "Arrow Cube Gizmo");
-                // Later passes read the scene depth, so arrows must not change it
+            case Gizmos::GizmoType::DISK:
+                material = std::make_shared<Material>(Resources::LoadShader(shaderPath, {"_INSTANCING"}), "Selection Axes Gizmo");
+                // Later passes read the scene depth, so these gizmos must not change it
                 material->DepthDescriptor = GraphicsBackendDepthDescriptor::AlwaysPassNoWrite();
                 return material;
         }
@@ -118,18 +122,31 @@ namespace GizmosLocal
         return material;
     }
 
-    void DrawArrowMesh(Gizmos::GizmoType gizmoType, const std::shared_ptr<Mesh>& mesh, const Vector3& position, const Vector3& direction, float size, const Vector4& color)
+    void DrawMesh(Gizmos::GizmoType gizmoType, const std::shared_ptr<Mesh>& mesh, const Vector3& direction, const Matrix4x4& matrix, const Vector4& color)
     {
+        // The matrix can't be built for a zero direction
         if (!mesh || direction.Normalize().Length() == 0)
             return;
 
         RenderQueue::Item item;
         item.Geometry = GetGizmosGeometry(gizmoType);
         item.Material = GetGizmosMaterial(gizmoType, color);
-        item.Matrix = Gizmos::GetArrowMatrix(position, direction, size);
+        item.Matrix = matrix;
         item.AABB = item.Matrix * mesh->GetBounds();
 
         s_3DGizmosToDraw.push_back(item);
+    }
+
+    // Any vector that isn't parallel to the direction, for building a basis around it
+    Vector3 GetUpVector(const Vector3& normalizedDirection)
+    {
+        return std::abs(normalizedDirection.y) < 0.99f ? Vector3(0, 1, 0) : Vector3(1, 0, 0);
+    }
+
+    // Rotates model axes to the axes of the basis. TBN transforms from world space to the basis, so it is transposed to get the opposite rotation
+    Matrix4x4 GetBasisMatrix(const Vector3& position, const Vector3& right, const Vector3& up, const Vector3& forward, float size)
+    {
+        return Matrix4x4::Translation(position) * Matrix4x4::TBN(right, up, forward).Transpose() * Matrix4x4::Scale(Vector3(size, size, size));
     }
 }
 
@@ -193,12 +210,17 @@ void Gizmos::DrawRect(const Vector2& min, const Vector2& max, const Vector4& col
 
 void Gizmos::DrawArrow(const Vector3& position, const Vector3& direction, float size, const Vector4& color)
 {
-    GizmosLocal::DrawArrowMesh(GizmoType::ARROW, GizmosLocal::s_ArrowMesh, position, direction, size, color);
+    GizmosLocal::DrawMesh(GizmoType::ARROW, GizmosLocal::s_ArrowMesh, direction, GetArrowMatrix(position, direction, size), color);
 }
 
 void Gizmos::DrawArrowCube(const Vector3& position, const Vector3& direction, float size, const Vector4& color)
 {
-    GizmosLocal::DrawArrowMesh(GizmoType::ARROW_CUBE, GizmosLocal::s_ArrowCubeMesh, position, direction, size, color);
+    GizmosLocal::DrawMesh(GizmoType::ARROW_CUBE, GizmosLocal::s_ArrowCubeMesh, direction, GetArrowMatrix(position, direction, size), color);
+}
+
+void Gizmos::DrawDisk(const Vector3& position, const Vector3& normal, float radius, const Vector4& color)
+{
+    GizmosLocal::DrawMesh(GizmoType::DISK, GizmosLocal::s_DiskMesh, normal, GetDiskMatrix(position, normal, radius), color);
 }
 
 std::shared_ptr<DrawableGeometry> Gizmos::GetArrowGeometry()
@@ -211,16 +233,25 @@ std::shared_ptr<DrawableGeometry> Gizmos::GetArrowCubeGeometry()
     return GizmosLocal::GetGizmosGeometry(GizmoType::ARROW_CUBE);
 }
 
+std::shared_ptr<DrawableGeometry> Gizmos::GetDiskGeometry()
+{
+    return GizmosLocal::GetGizmosGeometry(GizmoType::DISK);
+}
+
 Matrix4x4 Gizmos::GetArrowMatrix(const Vector3& position, const Vector3& direction, float size)
 {
-    // Arrow models look along +Z. The up vector only sets how the arrow is turned around its direction, so any vector that isn't parallel to it works.
-    // TBN transforms from world space to the basis, so it is transposed to get the opposite rotation
+    // Arrow models look along +Z
     const Vector3 forward = direction.Normalize();
-    const Vector3 up = std::abs(forward.y) < 0.99f ? Vector3(0, 1, 0) : Vector3(1, 0, 0);
-    const Vector3 right = Vector3::Cross(up, forward).Normalize();
-    const Matrix4x4 rotation = Matrix4x4::TBN(right, Vector3::Cross(forward, right), forward).Transpose();
+    const Vector3 right = Vector3::Cross(GizmosLocal::GetUpVector(forward), forward).Normalize();
+    return GizmosLocal::GetBasisMatrix(position, right, Vector3::Cross(forward, right), forward, size);
+}
 
-    return Matrix4x4::Translation(position) * rotation * Matrix4x4::Scale(Vector3(size, size, size));
+Matrix4x4 Gizmos::GetDiskMatrix(const Vector3& position, const Vector3& normal, float radius)
+{
+    // The disk model has a radius of 1 and faces along X
+    const Vector3 right = normal.Normalize();
+    const Vector3 forward = Vector3::Cross(right, GizmosLocal::GetUpVector(right)).Normalize();
+    return GizmosLocal::GetBasisMatrix(position, right, Vector3::Cross(forward, right), forward, radius);
 }
 
 void Gizmos::Init()
@@ -253,9 +284,10 @@ void Gizmos::Init()
         GizmosLocal::s_WireRectPrimitive = std::make_shared<Lines>(wireRectCorners, wireRectIndices, "WireRect");
     }
 
-    // arrows
+    // arrows and disk
     GizmosLocal::s_ArrowMesh = Resources::Load<Mesh>("core_resources/models/Arrow");
     GizmosLocal::s_ArrowCubeMesh = Resources::Load<Mesh>("core_resources/models/ArrowCube");
+    GizmosLocal::s_DiskMesh = Resources::Load<Mesh>("core_resources/models/Disk");
 
     DeveloperConsole::AddCommand(L"Gizmos.Draw2D", &GizmosLocal::s_IsEnabled2D);
     DeveloperConsole::AddCommand(L"Gizmos.Draw3D", &GizmosLocal::s_IsEnabled3D);

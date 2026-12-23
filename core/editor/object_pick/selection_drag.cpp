@@ -7,12 +7,23 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 #include <unordered_set>
 
 namespace SelectionDragLocal
 {
     // Squared sine of the smallest angle between the mouse ray and the axis, about 1 degree
     constexpr float k_MinAxisAngleSinSqr = 0.0003f;
+
+    // Sine of the angle between the view direction and the plane of the disk, below which the disk is seen almost from the side, about 11.5 degrees
+    constexpr float k_MinDiskFacing = 0.2f;
+    constexpr float k_MinPlaneAngleSin = 0.001f;
+
+    // Size of the disk model relative to its radius
+    constexpr float k_DiskHoleRadius = 0.8f;
+    constexpr float k_DiskHalfThickness = 0.025f;
+
+    constexpr float k_RadToDeg = 180.0f / std::numbers::pi_v<float>;
 
     // Keeps the matrices of scaled gameObjects invertible
     constexpr float k_MinScaleFactor = 0.01f;
@@ -74,22 +85,22 @@ bool SelectionDrag::Begin(const RenderData& renderData, const Vector2& mousePosi
 {
     m_Objects.clear();
 
-    const std::vector<SelectionAxes::Arrow> arrows = SelectionAxes::GetArrows(renderData);
-    if (arrows.empty())
+    const std::vector<SelectionAxes::Handle> handles = SelectionAxes::GetHandles(renderData);
+    if (handles.empty())
         return false;
 
     m_Mode = SelectionAxes::GetMode();
-    m_Pivot = arrows.front().Position;
-    m_ArrowSize = arrows.front().Size;
+    m_Pivot = handles.front().Position;
+    m_HandleSize = handles.front().Size;
     m_StartRay = GetMouseRay(renderData, mousePosition);
 
     for (const std::shared_ptr<GameObject>& go : Hierarchy::GetSelectedGameObjects())
     {
-        // Children move and scale together with their parents
+        // Children are transformed together with their parents
         if (!go || !go->IsActiveInHierarchy() || SelectionDragLocal::HasSelectedParent(go))
             continue;
 
-        m_Objects.push_back({ go, go->GetPosition(), go->GetLocalScale(), SelectionDragLocal::GetClosestLocalAxes(go->GetLocalToWorldMatrix()) });
+        m_Objects.push_back({ go, go->GetPosition(), go->GetRotation(), go->GetLocalScale(), SelectionDragLocal::GetClosestLocalAxes(go->GetLocalToWorldMatrix()) });
     }
 
     return true;
@@ -98,16 +109,36 @@ bool SelectionDrag::Begin(const RenderData& renderData, const Vector2& mousePosi
 void SelectionDrag::Update(const RenderData& renderData, const Vector2& mousePosition, int axis)
 {
     const Vector3 direction = SelectionAxes::GetAxisDirection(axis);
+    const Ray ray = GetMouseRay(renderData, mousePosition);
+
+    if (m_Mode == SelectionAxes::Mode::ROTATION)
+    {
+        float angle;
+        if (!GetRotationAngle(ray, direction, angle))
+            return;
+
+        const Quaternion rotation = Quaternion::AngleAxis(angle, direction);
+        for (const DraggedObject& draggedObject : m_Objects)
+        {
+            const std::shared_ptr<GameObject> go = draggedObject.Object.lock();
+            if (!go)
+                continue;
+
+            go->SetRotation(rotation * draggedObject.StartRotation);
+            SelectionDragLocal::ValidateMatrices(go);
+        }
+        return;
+    }
 
     // If the mouse doesn't point at any place on the axis, objects stay where they are
     float startDistance;
     float distance;
     if (!GetDistanceAlongAxis(m_StartRay, m_Pivot, direction, startDistance) ||
-        !GetDistanceAlongAxis(GetMouseRay(renderData, mousePosition), m_Pivot, direction, distance))
+        !GetDistanceAlongAxis(ray, m_Pivot, direction, distance))
         return;
 
     const Vector3 offset = direction * (distance - startDistance);
-    const float scaleFactor = std::max(1 + (distance - startDistance) / m_ArrowSize, SelectionDragLocal::k_MinScaleFactor);
+    const float scaleFactor = std::max(1 + (distance - startDistance) / m_HandleSize, SelectionDragLocal::k_MinScaleFactor);
 
     // Close to the vanishing point of the axis a small mouse movement is a huge distance, so don't let objects leave the camera range
     const float depth = (renderData.ViewMatrix * (m_Pivot + offset).ToVector4(1)).z;
@@ -131,6 +162,54 @@ void SelectionDrag::Update(const RenderData& renderData, const Vector2& mousePos
 void SelectionDrag::End()
 {
     m_Objects.clear();
+}
+
+bool SelectionDrag::GetRotationAngle(const Ray& ray, const Vector3& axisDirection, float& outAngle) const
+{
+    const Vector3 viewDirection = (m_Pivot - m_StartRay.Origin).Normalize();
+    if (std::abs(Vector3::Dot(viewDirection, axisDirection)) < SelectionDragLocal::k_MinDiskFacing)
+    {
+        // The disk looks like a line, so a small mouse movement across it is a huge distance on its plane.
+        // Use the movement along the line: the front of the disk moves along it, and the back moves the opposite way
+        Vector3 tangent = Vector3::Cross(axisDirection, -viewDirection).Normalize();
+        if (IsDiskGrabbedBehindPivot(axisDirection))
+            tangent = -tangent;
+
+        float startDistance;
+        float distance;
+        if (!GetDistanceAlongAxis(m_StartRay, m_Pivot, tangent, startDistance) || !GetDistanceAlongAxis(ray, m_Pivot, tangent, distance))
+            return false;
+
+        outAngle = (distance - startDistance) / m_HandleSize * SelectionDragLocal::k_RadToDeg;
+        return true;
+    }
+
+    Vector3 startPoint;
+    Vector3 point;
+    if (!GetPointOnPlane(m_StartRay, m_Pivot, axisDirection, startPoint) || !GetPointOnPlane(ray, m_Pivot, axisDirection, point))
+        return false;
+
+    const Vector3 from = startPoint - m_Pivot;
+    const Vector3 to = point - m_Pivot;
+    outAngle = std::atan2(Vector3::Dot(Vector3::Cross(from, to), axisDirection), Vector3::Dot(from, to)) * SelectionDragLocal::k_RadToDeg;
+    return true;
+}
+
+bool SelectionDrag::IsDiskGrabbedBehindPivot(const Vector3& axisDirection) const
+{
+    // Find where the ray crosses the side of the disk that is turned to the camera
+    const Vector3 toCamera = m_StartRay.Origin - m_Pivot;
+    const float side = Vector3::Dot(toCamera, axisDirection) < 0 ? -1.0f : 1.0f;
+    const Vector3 sideCenter = m_Pivot + axisDirection * (side * SelectionDragLocal::k_DiskHalfThickness * m_HandleSize);
+
+    Vector3 point;
+    if (!GetPointOnPlane(m_StartRay, sideCenter, axisDirection, point))
+        return false;
+
+    // Through the hole only the inner wall of the back half is visible, and outside of the disk only the outer wall of the front half
+    const Vector3 fromCenter = point - sideCenter;
+    const float radius = fromCenter.Length() / m_HandleSize;
+    return radius < SelectionDragLocal::k_DiskHoleRadius || (radius < 1 && Vector3::Dot(fromCenter, toCamera) < 0);
 }
 
 SelectionDrag::Ray SelectionDrag::GetMouseRay(const RenderData& renderData, const Vector2& mousePosition)
@@ -160,6 +239,20 @@ bool SelectionDrag::GetDistanceAlongAxis(const Ray& ray, const Vector3& axisOrig
         return false;
 
     outDistance = (cosAngle * toAxisAlongRay - toAxisAlongAxis) / sinSqr;
+    return true;
+}
+
+bool SelectionDrag::GetPointOnPlane(const Ray& ray, const Vector3& planePoint, const Vector3& planeNormal, Vector3& outPoint)
+{
+    const float cosAngle = Vector3::Dot(ray.Direction, planeNormal);
+    if (std::abs(cosAngle) < SelectionDragLocal::k_MinPlaneAngleSin)
+        return false;
+
+    const float distance = Vector3::Dot(planePoint - ray.Origin, planeNormal) / cosAngle;
+    if (distance <= 0)
+        return false;
+
+    outPoint = ray.Origin + ray.Direction * distance;
     return true;
 }
 

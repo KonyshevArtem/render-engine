@@ -10,28 +10,29 @@
 
 struct RenderData;
 
-// World axis arrows of the selected gameObjects. Shared by the pass that draws the arrows and the pass that picks them,
-// so that both use the same arrows
+// Handles for the world axes of the selected gameObjects. Shared by the pass that draws the handles and the pass that picks them,
+// so that both use the same handles
 namespace SelectionAxes
 {
-    // What dragging an arrow changes. Position arrows have a regular head, scale arrows have a cube
+    // What dragging a handle changes. Handles are arrows for position, disks around the axes for rotation and arrows with a cube for scale
     enum class Mode
     {
         POSITION,
+        ROTATION,
         SCALE
     };
 
     Mode GetMode();
     void SetMode(Mode mode);
 
-    struct Arrow
+    struct Handle
     {
         // 0 - X, 1 - Y, 2 - Z
         int Axis;
         Vector3 Position;
         Vector3 Direction;
         Vector4 Color;
-        // Length in world units
+        // Length of an arrow or radius of a disk in world units
         float Size;
     };
 
@@ -40,9 +41,10 @@ namespace SelectionAxes
     // Average position of the selected gameObjects that are active. Returns false if there are none
     bool GetPivot(Vector3& outPivot);
 
-    // Arrows have a constant size on screen. They are sorted from the farthest to the closest, because they are drawn without a depth test.
+    // Handles have a constant size on screen. They are sorted in the order they have to be drawn, because they are drawn without a depth test:
+    // arrows from the farthest to the closest, disks from the one that faces the camera to the thinnest one on screen.
     // Empty if nothing is selected or the pivot is behind the camera
-    std::vector<Arrow> GetArrows(const RenderData& renderData);
+    std::vector<Handle> GetHandles(const RenderData& renderData);
 }
 
 #endif // RENDER_ENGINE_EDITOR

@@ -6,13 +6,14 @@
 #include "graphics/render_data.h"
 
 #include <algorithm>
+#include <cmath>
 #include <memory>
 
 namespace SelectionAxesLocal
 {
     constexpr int k_AxesCount = 3;
 
-    // Length of the arrows relative to the viewport height
+    // Length of the arrows and radius of the disks relative to the viewport height
     constexpr float k_ScreenSize = 0.1f;
 
     SelectionAxes::Mode s_Mode = SelectionAxes::Mode::POSITION;
@@ -53,7 +54,7 @@ bool SelectionAxes::GetPivot(Vector3& outPivot)
     return true;
 }
 
-std::vector<SelectionAxes::Arrow> SelectionAxes::GetArrows(const RenderData& renderData)
+std::vector<SelectionAxes::Handle> SelectionAxes::GetHandles(const RenderData& renderData)
 {
     Vector3 pivot;
     if (!GetPivot(pivot))
@@ -69,19 +70,25 @@ std::vector<SelectionAxes::Arrow> SelectionAxes::GetArrows(const RenderData& ren
     // The viewport is 2 * depth / m11 world units high at this depth
     const float size = SelectionAxesLocal::k_ScreenSize * 2 * depth / renderData.ProjectionMatrix.m11;
 
-    std::vector<Arrow> arrows;
-    arrows.reserve(SelectionAxesLocal::k_AxesCount);
+    std::vector<Handle> handles;
+    handles.reserve(SelectionAxesLocal::k_AxesCount);
     for (int axis = 0; axis < SelectionAxesLocal::k_AxesCount; ++axis)
     {
         // X is red, Y is green, Z is blue
         const Vector3 direction = GetAxisDirection(axis);
-        arrows.push_back({ axis, pivot, direction, direction.ToVector4(1), size });
+        handles.push_back({ axis, pivot, direction, direction.ToVector4(1), size });
     }
 
-    auto getDepth = [&viewProjectionMatrix](const Arrow& arrow) { return (viewProjectionMatrix * arrow.Direction.ToVector4(0)).w; };
-    std::sort(arrows.begin(), arrows.end(), [&getDepth](const Arrow& a, const Arrow& b) { return getDepth(a) > getDepth(b); });
+    const Vector3 viewDirection = pivot - renderData.ViewMatrix.Invert().GetPosition();
+    auto getOrder = [&viewProjectionMatrix, &viewDirection](const Handle& handle)
+    {
+        if (GetMode() == Mode::ROTATION)
+            return std::abs(Vector3::Dot(handle.Direction, viewDirection));
+        return (viewProjectionMatrix * handle.Direction.ToVector4(0)).w;
+    };
+    std::sort(handles.begin(), handles.end(), [&getOrder](const Handle& a, const Handle& b) { return getOrder(a) > getOrder(b); });
 
-    return arrows;
+    return handles;
 }
 
 #endif

@@ -23,6 +23,7 @@ namespace Gizmos
         RECT,
         ARROW,
         ARROW_CUBE,
+        DISK,
     };
 
     void DrawWireCube(const Matrix4x4& matrix, const Vector4& color = Vector4(1, 1, 1, 1));
@@ -34,10 +35,15 @@ namespace Gizmos
     // Same as DrawArrow, but with a cube instead of the arrow head
     void DrawArrowCube(const Vector3& position, const Vector3& direction, float size, const Vector4& color = Vector4(1, 1, 1, 1));
 
-    // Geometries and model matrix DrawArrow and DrawArrowCube use, for drawing the same arrows in other passes
+    // Disk with a hole in the middle. The normal is the axis of the disk, the radius is in world units. Disks are drawn on top of the scene like arrows
+    void DrawDisk(const Vector3& position, const Vector3& normal, float radius, const Vector4& color = Vector4(1, 1, 1, 1));
+
+    // Geometries and model matrices DrawArrow, DrawArrowCube and DrawDisk use, for drawing the same gizmos in other passes
     std::shared_ptr<DrawableGeometry> GetArrowGeometry();
     std::shared_ptr<DrawableGeometry> GetArrowCubeGeometry();
+    std::shared_ptr<DrawableGeometry> GetDiskGeometry();
     Matrix4x4 GetArrowMatrix(const Vector3& position, const Vector3& direction, float size);
+    Matrix4x4 GetDiskMatrix(const Vector3& position, const Vector3& normal, float radius);
 
     void Init();
     const std::vector<RenderQueue::Item>& Get3DGizmosToDraw();

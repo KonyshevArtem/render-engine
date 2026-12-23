@@ -189,6 +189,8 @@ void GameWindow::DrawTopBar()
 {
     GameWindowLocal::DrawSelectionModeButton("Position", SelectionAxes::Mode::POSITION);
     ImGui::SameLine(0, 1);
+    GameWindowLocal::DrawSelectionModeButton("Rotation", SelectionAxes::Mode::ROTATION);
+    ImGui::SameLine(0, 1);
     GameWindowLocal::DrawSelectionModeButton("Scale", SelectionAxes::Mode::SCALE);
 
     // Vertical inside a menu bar

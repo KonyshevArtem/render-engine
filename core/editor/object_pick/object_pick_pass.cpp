@@ -74,6 +74,21 @@ namespace ObjectPickPassLocal
         resources.View = std::make_shared<TextureView>(resources.Texture, viewDescriptor, name + "_View");
         return resources;
     }
+
+    std::shared_ptr<DrawableGeometry> GetHandleGeometry(SelectionAxes::Mode mode)
+    {
+        switch (mode)
+        {
+            case SelectionAxes::Mode::POSITION:
+                return Gizmos::GetArrowGeometry();
+            case SelectionAxes::Mode::ROTATION:
+                return Gizmos::GetDiskGeometry();
+            case SelectionAxes::Mode::SCALE:
+                return Gizmos::GetArrowCubeGeometry();
+        }
+
+        return nullptr;
+    }
 }
 
 ObjectPickPass::ObjectPickPass() :
@@ -149,7 +164,7 @@ void ObjectPickPass::Update(const RenderData& renderData)
         m_IsPressed = true;
         m_PressPosition = mousePosition;
 
-        // There are no arrows without a selection. A click that ended this frame goes first
+        // There are no handles without a selection. A click that ended this frame goes first
         if (m_PickRequest == PickRequest::NONE && m_SelectionDrag.Begin(renderData, mousePosition))
         {
             m_PickRequest = PickRequest::AXES;
@@ -176,18 +191,21 @@ void ObjectPickPass::Prepare(RenderData& renderData)
 
 void ObjectPickPass::PrepareAxes(const RenderData& renderData)
 {
-    const std::shared_ptr<DrawableGeometry> geometry = SelectionAxes::GetMode() == SelectionAxes::Mode::SCALE ? Gizmos::GetArrowCubeGeometry() : Gizmos::GetArrowGeometry();
+    const SelectionAxes::Mode mode = SelectionAxes::GetMode();
+    const std::shared_ptr<DrawableGeometry> geometry = ObjectPickPassLocal::GetHandleGeometry(mode);
     if (!geometry)
         return;
 
-    // Arrows are drawn on top of the scene, so nothing else can cover them
-    for (const SelectionAxes::Arrow& arrow : SelectionAxes::GetArrows(renderData))
+    // Handles are drawn on top of the scene, so nothing else can cover them
+    for (const SelectionAxes::Handle& handle : SelectionAxes::GetHandles(renderData))
     {
         DrawItem item;
         item.Geometry = geometry;
         item.DepthDescriptor = GraphicsBackendDepthDescriptor::AlwaysPassNoWrite();
-        item.ModelMatrix = Gizmos::GetArrowMatrix(arrow.Position, arrow.Direction, arrow.Size);
-        item.ObjectId = static_cast<uint32_t>(arrow.Axis) + 1;
+        item.ModelMatrix = mode == SelectionAxes::Mode::ROTATION ?
+            Gizmos::GetDiskMatrix(handle.Position, handle.Direction, handle.Size) :
+            Gizmos::GetArrowMatrix(handle.Position, handle.Direction, handle.Size);
+        item.ObjectId = static_cast<uint32_t>(handle.Axis) + 1;
         m_DrawItems.push_back(std::move(item));
     }
 }
@@ -228,7 +246,7 @@ void ObjectPickPass::Execute(const RenderData& renderData)
     const PickRequest pickRequest = m_PickRequest;
     m_PickRequest = PickRequest::NONE;
 
-    // Without arrows there is nothing to grab. Without objects the click is still on empty space and clears the selection
+    // Without handles there is nothing to grab. Without objects the click is still on empty space and clears the selection
     if (pickRequest == PickRequest::NONE || (pickRequest == PickRequest::AXES && m_DrawItems.empty()))
         return;
 

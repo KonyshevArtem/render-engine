@@ -427,6 +427,8 @@ namespace DX12Local
     std::shared_mutex s_UploadBuffersMutex;
     std::unordered_map<std::thread::id, CommandList*> s_UploadCommandLists;
     std::unordered_map<std::thread::id, GraphicsBackendBuffer> s_UploadBuffers;
+    // Value of the render command list fence that is reached when the last upload from the main thread is finished
+    uint64_t s_MainThreadUploadFenceValue = 0;
 
     ID3D12Fence* s_RenderQueueFence;
     ID3D12Fence* s_CopyQueueFence;
@@ -695,8 +697,13 @@ namespace DX12Local
         s_PendingTransitions.clear();
 	}
 
-    ID3D12Resource* GetUploadBuffer(const std::thread::id& threadId, uint64_t requiredSize)
+    ID3D12Resource* GetUploadBuffer(const std::thread::id& threadId, uint64_t requiredSize, bool isMainThread)
     {
+        // Other threads wait for their uploads right away. The main thread doesn't, so the GPU can still be copying
+        // the previous upload from the same buffer
+        if (isMainThread && s_RenderCommandList->Fence->GetCompletedValue() < s_MainThreadUploadFenceValue)
+            s_RenderCommandList->Wait();
+
         bool hasBuffer;
         GraphicsBackendBuffer buffer{};
         {
@@ -760,7 +767,10 @@ namespace DX12Local
         commandList->Execute();
 
         if (isMainThread)
+        {
+            s_MainThreadUploadFenceValue = commandList->FenceValue;
             commandList->Reset();
+        }
         else
             commandList->Wait();
     }
@@ -769,7 +779,7 @@ namespace DX12Local
     {
         const std::thread::id threadId = std::this_thread::get_id();
 
-        ID3D12Resource* bufferUploadHeap = GetUploadBuffer(threadId, size);
+        ID3D12Resource* bufferUploadHeap = GetUploadBuffer(threadId, size, isMainThread);
         CommandList* commandList = GetUploadCommandList(threadId, isMainThread);
 
         TransitionResource(resourceData, isMainThread ? D3D12_RESOURCE_STATE_COPY_DEST : D3D12_RESOURCE_STATE_COMMON, commandList->List);
@@ -790,7 +800,7 @@ namespace DX12Local
     {
         const std::thread::id threadId = std::this_thread::get_id();
 
-        ID3D12Resource* bufferUploadHeap = GetUploadBuffer(threadId, totalSize);
+        ID3D12Resource* bufferUploadHeap = GetUploadBuffer(threadId, totalSize, isMainThread);
         CommandList* commandList = GetUploadCommandList(threadId, isMainThread);
 
         D3D12_SUBRESOURCE_DATA subresourceData{};

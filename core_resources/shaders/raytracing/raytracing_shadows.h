@@ -44,7 +44,7 @@ float TraceShadowRay(float3 worldPos, float3 worldNormal, float3 lightDir, float
 )
 {
     if (dot(worldNormal, lightDir) <= 0)
-        return 0;
+        return 1;
 
     float cameraDist = distance(worldPos, _CameraPosWS);
 

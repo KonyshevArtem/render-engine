@@ -67,6 +67,7 @@ RaytracingPass::RaytracingPass(const std::shared_ptr<RaytracingScene>& rtScene) 
 	LoadShaders(false);
 	m_FileWatcher.AddFile("core_resources/shaders/raytracing/primary_rays_debug.hlsl");
 	m_FileWatcher.AddFile("core_resources/shaders/raytracing/raytraced_shadows.hlsl");
+	m_FileWatcher.AddFile("core_resources/shaders/raytracing/raytracing_shadows.h");
 	m_FileWatcher.AddFile("core_resources/shaders/raytracing/raytracing_common.h");
 	m_FileWatcher.AddFile("core_resources/shaders/raytracing/raytraced_shadows_denoise_common.h");
 	m_FileWatcher.AddFile("core_resources/shaders/raytracing/raytracing_denoise_common.h");

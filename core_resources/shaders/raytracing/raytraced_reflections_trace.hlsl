@@ -17,14 +17,16 @@ cbuffer RaytracedReflectionsData : register(b0)
     float2 InvTargetSize;
 
     float MaxDistance;
-    float AlbedoMipLevel;
+    // Mips of the hit albedo for reflecting surfaces of roughness 0 and 1
+    float AlbedoMinMip;
+    float AlbedoMaxMip;
     // Radius of the cone base, one unit along the mirror direction, for roughness 1
     float ConeScale;
-    // Width and height of the square BlueNoise texture
-    uint BlueNoiseSize;
 
     uint2 NoiseOffset;
-    float2 Padding1;
+    // Width and height of the square BlueNoise texture
+    uint BlueNoiseSize;
+    float Padding1;
 };
 
 // Picks a direction through a random point of the cone base: a disk of radius coneRadius
@@ -98,7 +100,9 @@ void computeMain(uint3 dtid : SV_DispatchThreadID)
             uint instanceIndex = query.CommittedInstanceIndex();
             uint primitiveIndex = query.CommittedPrimitiveIndex();
             float3 hitNormal = GetHitWorldNormal(instanceIndex, primitiveIndex, query.CommittedWorldToObject3x4());
-            float3 albedo = GetHitAlbedo(instanceIndex, primitiveIndex, query.CommittedTriangleBarycentrics(), AlbedoMipLevel);
+            // Rougher surfaces blur the reflection, so they can sample coarser albedo mips
+            float albedoMip = lerp(AlbedoMinMip, AlbedoMaxMip, roughness);
+            float3 albedo = GetHitAlbedo(instanceIndex, primitiveIndex, query.CommittedTriangleBarycentrics(), albedoMip);
 
             // Hit surfaces are lit like in probe tracing, viewed from the reflecting point
             light = getLightPBR(hitPos, hitNormal, albedo, 1, 0, worldPos);

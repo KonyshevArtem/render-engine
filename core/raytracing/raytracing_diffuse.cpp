@@ -24,7 +24,7 @@ RaytracingDiffuse::RaytracingDiffuse(const std::shared_ptr<RaytracingScene>& rtS
 	m_Enabled(true),
 	m_ActiveThisFrame(false),
 	m_MaxDistance(1.0f),
-	m_AlbedoMipLevel(0.0f),
+	m_AlbedoMipLevel(4.0f),
 	m_RaytracingScene(rtScene),
 	m_RaytracingProbes(raytracingProbes),
 	m_ShadowCasterPass(shadowCasterPass),

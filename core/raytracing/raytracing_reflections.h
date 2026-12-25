@@ -35,7 +35,9 @@ private:
     bool m_Enabled;
     bool m_ActiveThisFrame;
     float m_MaxDistance;
-    float m_AlbedoMipLevel;
+    // Mips of the hit albedo for reflecting surfaces of roughness 0 and 1
+    float m_AlbedoMinMip;
+    float m_AlbedoMaxMip;
     float m_ConeScale;
 
     // One noisy sample per pixel, RGBA16F: reflection, coverage

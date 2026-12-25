@@ -24,7 +24,8 @@ RaytracingReflections::RaytracingReflections(const std::shared_ptr<RaytracingSce
 	m_Enabled(true),
 	m_ActiveThisFrame(false),
 	m_MaxDistance(100.0f),
-	m_AlbedoMipLevel(0.0f),
+	m_AlbedoMinMip(1.0f),
+	m_AlbedoMaxMip(6.0f),
 	m_ConeScale(1.0f),
 	m_RaytracingScene(rtScene),
 	m_RaytracingProbes(raytracingProbes),
@@ -33,7 +34,8 @@ RaytracingReflections::RaytracingReflections(const std::shared_ptr<RaytracingSce
 {
 	DeveloperConsole::AddCommand(L"Raytracing.Reflections.Enabled", &m_Enabled);
 	DeveloperConsole::AddCommand(L"Raytracing.Reflections.MaxDistance", &m_MaxDistance);
-	DeveloperConsole::AddCommand(L"Raytracing.Reflections.AlbedoMip", &m_AlbedoMipLevel);
+	DeveloperConsole::AddCommand(L"Raytracing.Reflections.AlbedoMinMip", &m_AlbedoMinMip);
+	DeveloperConsole::AddCommand(L"Raytracing.Reflections.AlbedoMaxMip", &m_AlbedoMaxMip);
 	DeveloperConsole::AddCommand(L"Raytracing.Reflections.ConeScale", &m_ConeScale);
 
 	RaytracingDenoiser::Settings denoiseSettings{};
@@ -113,12 +115,13 @@ void RaytracingReflections::Execute(const RenderData& renderData)
 			Vector2 InvTargetSize;
 
 			float MaxDistance;
-			float AlbedoMipLevel;
+			float AlbedoMinMip;
+			float AlbedoMaxMip;
 			float ConeScale;
-			uint32_t BlueNoiseSize;
 
 			Vector2UI NoiseOffset;
-			Vector2 Padding1;
+			uint32_t BlueNoiseSize;
+			float Padding1;
 		} traceData{};
 
 		// The blue noise texture is square
@@ -129,7 +132,8 @@ void RaytracingReflections::Execute(const RenderData& renderData)
 		traceData.TargetSize = Vector2UI(width, height);
 		traceData.InvTargetSize = Vector2(1.0f / width, 1.0f / height);
 		traceData.MaxDistance = std::max(m_MaxDistance, 0.01f);
-		traceData.AlbedoMipLevel = std::max(m_AlbedoMipLevel, 0.0f);
+		traceData.AlbedoMinMip = std::max(m_AlbedoMinMip, 0.0f);
+		traceData.AlbedoMaxMip = std::max(m_AlbedoMaxMip, 0.0f);
 		traceData.ConeScale = std::max(m_ConeScale, 0.0f);
 		traceData.BlueNoiseSize = blueNoiseSize;
 		traceData.NoiseOffset = Vector2UI(noiseOffsetDistribution(m_Rng), noiseOffsetDistribution(m_Rng));
